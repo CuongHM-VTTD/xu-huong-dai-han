@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xu Hướng Dài Hạn</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Xu Hướng Dài Hạn</h1>
+    <span>Chứng khoán Việt Nam · khung tuần · đầu tư trên 1 năm</span>
+  </div>
+  <div class="controls">
+    <label>Phạm vi
+      <select id="universe">
+        <option value="vn30">VN30</option>
+        <option value="watch">Danh mục theo dõi</option>
+        <option value="HOSE">Toàn sàn HOSE</option>
+        <option value="HNX">Toàn sàn HNX</option>
+        <option value="UPCOM">Toàn sàn UPCoM</option>
+        <option value="all">Tất cả ba sàn (chậm)</option>
+      </select>
+    </label>
+    <button id="btnScan" class="primary">Quét thị trường</button>
+    <button id="btnForce" title="Bỏ qua bộ nhớ đệm, tải lại toàn bộ giá">Tải lại dữ liệu</button>
+  </div>
+</header>
+<div id="progress" class="progress" hidden><div class="bar"></div><span></span></div>
+
+<main>
+  <section id="summary" class="cards"></section>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="screen" class="on">Bộ lọc cổ phiếu</button>
+    <button data-tab="alerts">Cảnh báo<span id="alertBadge" class="badge-n" hidden></span></button>
+    <button data-tab="detail">Chi tiết mã</button>
+    <button data-tab="guide">Phương pháp</button>
+  </nav>
+
+  <section id="tab-screen">
+    <div class="panel">
+      <div class="filters">
+        <label class="f">Mã<input type="search" id="f-q" placeholder="VD: FPT"></label>
+        <label class="f">Xu hướng
+          <select id="f-state">
+            <option value="">Tất cả</option>
+            <option value="UP">Xu hướng tăng</option>
+            <option value="BASE">Tích lũy / đảo chiều</option>
+            <option value="TOP">Suy yếu</option>
+            <option value="DOWN">Xu hướng giảm</option>
+          </select>
+        </label>
+        <label class="f">Hành động
+          <select id="f-action">
+            <option value="">Tất cả</option>
+            <option>MUA</option><option>MUA THĂM DÒ</option><option>NẮM GIỮ</option>
+            <option>THEO DÕI</option><option>GIẢM</option><option>TRÁNH</option>
+          </select>
+        </label>
+        <label class="f">Điểm xu hướng ≥<input type="number" id="f-score" value="0" min="0" max="100"></label>
+        <label class="f">GTGD TB 20 phiên ≥ (tỷ)<input type="number" id="f-val" value="5" min="0" step="1"></label>
+        <label class="f">ROE ≥ (%)<input type="number" id="f-roe" placeholder="bỏ trống" step="1"></label>
+        <label class="f">P/E ≤<input type="number" id="f-pe" placeholder="bỏ trống" step="1"></label>
+        <label class="f chk"><input type="checkbox" id="f-rs"> Mạnh hơn VN-Index (12 tháng)</label>
+        <label class="f chk"><input type="checkbox" id="f-watch"> Chỉ danh mục theo dõi</label>
+      </div>
+      <div class="presets">
+        <button data-preset="buy">Ứng viên mua dài hạn</button>
+        <button data-preset="early">Đảo chiều sớm</button>
+        <button data-preset="risk">Cần cảnh giác</button>
+        <button data-preset="clear">Xóa lọc</button>
+      </div>
+      <div class="count" id="count"></div>
+      <div class="tablewrap"><table id="tbl"></table></div>
+    </div>
+  </section>
+
+  <section id="tab-alerts" hidden></section>
+  <section id="tab-detail" hidden></section>
+
+  <section id="tab-guide" hidden>
+    <div class="panel doc">
+      <h2>Cách app phân loại xu hướng</h2>
+      <p>Mọi phân tích dùng <b>nến tuần</b> (gộp từ nến ngày) để lọc nhiễu, phù hợp nhà đầu tư giữ trên một năm. Đường tham chiếu chính là <b>MA40 tuần</b> (xấp xỉ MA200 ngày) và độ dốc của nó trong 10 tuần gần nhất.</p>
+      <table>
+        <tr><th class="l">Trạng thái</th><th class="l">Điều kiện</th><th class="l">Ý nghĩa</th></tr>
+        <tr><td class="l"><span class="b b-up">Xu hướng tăng</span></td><td class="l">Giá &gt; MA40T và MA40T dốc lên (&gt; +1%)</td><td class="l">Nên ưu tiên tìm điểm mua / nắm giữ</td></tr>
+        <tr><td class="l"><span class="b b-info">Tích lũy / đảo chiều</span></td><td class="l">Giá &gt; MA40T nhưng MA40T đi ngang hoặc dốc xuống</td><td class="l">Mới vượt lên, cần xác nhận thêm</td></tr>
+        <tr><td class="l"><span class="b b-warn">Suy yếu</span></td><td class="l">Giá &lt; MA40T nhưng MA40T chưa dốc xuống</td><td class="l">Xu hướng tăng có dấu hiệu gãy, giảm tỷ trọng</td></tr>
+        <tr><td class="l"><span class="b b-down">Xu hướng giảm</span></td><td class="l">Giá &lt; MA40T và MA40T dốc xuống (&lt; −1%)</td><td class="l">Tránh, chưa bắt đáy</td></tr>
+      </table>
+      <h2>Điểm xu hướng (0–100)</h2>
+      <p>Gộp bảy thành phần: giá so với MA40T (20), độ dốc MA40T (20), MA10T trên MA40T (10), động lượng 12 tháng (15), sức mạnh tương đối so với VN-Index (15), khoảng cách tới đỉnh 52 tuần (10) và độ mạnh xu hướng ADX tuần (10). Điểm cao nghĩa là xu hướng tăng rõ, khỏe và dẫn dắt thị trường.</p>
+      <h2>Tín hiệu</h2>
+      <ul>
+        <li><b>Bứt phá</b>: đóng cửa vượt đỉnh đóng cửa 52 tuần, khối lượng &gt; 1,3 lần trung bình 20 phiên (trong 10 phiên gần nhất).</li>
+        <li><b>Vượt MA40T</b>: nến tuần đóng cửa cắt lên MA40T trong 8 tuần gần nhất.</li>
+        <li><b>Điều chỉnh về MA10T</b>: cổ phiếu đang tăng, lùi 3–15% từ đỉnh và về sát MA10T, là vùng mua theo xu hướng.</li>
+        <li><b>Mức cắt lỗ động</b>: đỉnh đóng cửa 26 tuần trừ 3 lần ATR tuần. Giá thủng mức này thì hành động chuyển thành <b>GIẢM</b>.</li>
+      </ul>
+      <h2>Cảnh báo</h2>
+      <p>Mỗi lần quét, app so sánh với phiên trước và liệt kê mã đổi trạng thái hoặc hành động, cùng các tín hiệu mới trong 7 ngày. Danh mục theo dõi (dấu ★) luôn được xếp lên đầu. App chưa tự đẩy thông báo ra ngoài: bạn mở app và bấm "Quét thị trường" mỗi cuối phiên hoặc cuối tuần.</p>
+      <h2>Nguồn dữ liệu</h2>
+      <p>Giá lịch sử và chỉ số cơ bản (P/E, ROE, tăng trưởng lợi nhuận) lấy từ API công khai của VNDirect, lưu đệm trong trình duyệt. Giá đã điều chỉnh theo quyền. Dữ liệu có thể chậm hoặc sai sót, hãy đối chiếu với công ty chứng khoán của bạn trước khi giao dịch.</p>
+      <div class="warnbox"><b>Lưu ý quan trọng:</b> đây là công cụ hỗ trợ phân tích kỹ thuật, không phải khuyến nghị đầu tư. Tín hiệu theo xu hướng chậm hơn đỉnh/đáy thực và có thể sai trong thị trường đi ngang. Phần "kiểm chứng nhanh" chỉ dựa trên khoảng 4 năm dữ liệu của một mã, không đảm bảo kết quả tương lai. Hãy tự chịu trách nhiệm với quyết định và phân bổ vốn của mình.</div>
+    </div>
+  </section>
+</main>
+<footer>Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư. Dữ liệu: VNDirect.</footer>
+
+<script src="data.js"></script>
+<script src="trend.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
