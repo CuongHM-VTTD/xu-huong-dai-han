@@ -6,6 +6,7 @@
     chart: 'https://dchart-api.vndirect.com.vn/dchart/history',
     list: 'https://api-finfo.vndirect.com.vn/v4/stocks',
     ratios: 'https://api-finfo.vndirect.com.vn/v4/ratios/latest',
+    industry: 'https://api-finfo.vndirect.com.vn/v4/industry_classification',
   };
 
   // Rổ VN30 mặc định (có thể thay đổi theo kỳ cơ cấu; dùng "Danh mục theo dõi" để tự chọn mã).
@@ -106,14 +107,18 @@
   };
 
   /* ---------- Chỉ số cơ bản (P/E, ROE, ...) ---------- */
-  const RATIO_ITEMS = { 51006: 'pe', 51012: 'pb', 52002: 'roe', 52005: 'npg', 51033: 'dy', 53007: 'eps', 51003: 'mcap', 51007: 'beta' };
+  const RATIO_ITEMS = {
+    51006: 'pe', 51012: 'pb', 51011: 'ps', 52002: 'roe', 52001: 'roa', 52005: 'npg', 53030: 'revg', 52021: 'nm', 53006: 'gm',
+    54018: 'de', 56030: 'debtEbitda', 55001: 'cur', 53060: 'cfo', 65006: 'icr', 51033: 'dy', 53043: 'payout',
+    53007: 'eps', 51003: 'mcap', 51007: 'beta', 57052: 'foreign', 51023: 'bvps',
+  };
   CK.fetchRatios = async (codes, opt = {}) => {
-    const cached = (await CK.idbGet('ratios')) || { ts: 0, map: {} };
+    const cached = (await CK.idbGet('ratios2')) || { ts: 0, map: {} };
     const fresh = Date.now() - cached.ts < 12 * 3600 * 1000;
     const map = opt.force || !fresh ? {} : cached.map;
     const need = codes.filter((c) => !map[c]);
     const chunks = [];
-    for (let i = 0; i < need.length; i += 40) chunks.push(need.slice(i, i + 40));
+    for (let i = 0; i < need.length; i += 30) chunks.push(need.slice(i, i + 30));
     await CK.pool(chunks, 3, async (chunk) => {
       try {
         const url = `${API.ratios}?filter=code:${chunk.join(',')}&where=itemCode:${Object.keys(RATIO_ITEMS).join(',')}&order=reportDate&size=1000&fields=code,itemCode,value`;
@@ -125,7 +130,20 @@
         }
       } catch (e) { /* bỏ qua lô lỗi */ }
     });
-    CK.idbSet('ratios', { ts: fresh && !opt.force ? cached.ts : Date.now(), map });
+    CK.idbSet('ratios2', { ts: fresh && !opt.force ? cached.ts : Date.now(), map });
     return map;
+  };
+
+  /* ---------- Phân ngành (ICB cấp 2, 19 nhóm) ---------- */
+  CK.fetchSectors = async () => {
+    const cached = await CK.idbGet('sectors');
+    if (cached && Date.now() - cached.ts < 7 * 24 * 3600 * 1000) return cached.map;
+    const r = await fetchJson(`${API.industry}?q=industryLevel:2&size=100&fields=industryCode,vietnameseName,codeList`);
+    const map = {};
+    for (const d of (r && r.data) || []) {
+      for (const c of String(d.codeList || '').split(',')) { const code = c.trim(); if (code) map[code] = d.vietnameseName; }
+    }
+    if (Object.keys(map).length) CK.idbSet('sectors', { ts: Date.now(), map });
+    return Object.keys(map).length ? map : (cached ? cached.map : {});
   };
 })();

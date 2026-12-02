@@ -16,6 +16,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--text); font: 14px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
 h1, h2, h3 { margin: 0; }
@@ -38,6 +39,14 @@ button:disabled { opacity: .55; cursor: wait; }
 
 main { padding: 16px 20px 40px; max-width: 1500px; margin: 0 auto; }
 
+.hint { padding: 10px 14px 0; color: var(--muted); font-size: 12px; }
+.actionbar { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
+.chip { margin: 10px 14px 0; display: inline-flex; gap: 8px; align-items: center; background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 16px; padding: 3px 6px 3px 12px; font-size: 12px; }
+.chip button { padding: 1px 10px; border-radius: 12px; font-size: 12px; }
+.tag { display: inline-block; font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; margin-left: 4px; vertical-align: middle; }
+.tag.ok { color: var(--up); border-color: color-mix(in srgb, var(--up) 40%, transparent); }
+.pat { display: inline-block; margin: 1px 6px 1px 0; }
+td.wrap { white-space: normal; min-width: 220px; }
 .notice { background: color-mix(in srgb, var(--warn) 13%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 38%, transparent); border-radius: 10px; padding: 8px 14px; margin-bottom: 14px; font-size: 13px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); }
@@ -51,9 +60,9 @@ main { padding: 16px 20px 40px; max-width: 1500px; margin: 0 auto; }
 .tabs .badge-n { background: var(--down); color: #fff; border-radius: 10px; font-size: 11px; padding: 0 6px; margin-left: 4px; }
 
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
-.filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; padding: 12px 14px; }
+.filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px; align-items: end; padding: 12px 14px; }
 .filters .f { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
-.filters .f input[type=number], .filters .f input[type=search], .filters .f select { width: 110px; color: var(--text); }
+.filters .f input[type=number], .filters .f input[type=search], .filters .f select { width: 100%; color: var(--text); }
 .filters .chk { flex-direction: row; align-items: center; gap: 6px; color: var(--text); padding-bottom: 6px; font-size: 13px; }
 .presets { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 12px; }
 .presets button { padding: 4px 12px; border-radius: 16px; font-size: 12px; }

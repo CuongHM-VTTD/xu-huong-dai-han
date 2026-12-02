@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Xu Hướng Dài Hạn</title>
-<link rel="stylesheet" href="style.css?v=20261202">
+<link rel="stylesheet" href="style.css?v=20261203">
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 </head>
 <body>
 <header class="top">
   <div class="brand">
     <h1>Xu Hướng Dài Hạn</h1>
-    <span>Chứng khoán Việt Nam · khung tuần · đầu tư trên 1 năm</span>
+    <span>Chứng khoán Việt Nam · lọc cơ bản và kỹ thuật · đầu tư trên 1 năm</span>
   </div>
   <div class="controls">
     <label>Phạm vi
@@ -31,52 +31,36 @@
 <div id="progress" class="progress" hidden><div class="bar"></div><span></span></div>
 
 <main>
-  <div class="notice">Công cụ sàng lọc tham khảo, <b>không phải khuyến nghị đầu tư</b>. Kiểm chứng trên toàn HOSE (2014–nay) cho thấy quy tắc theo xu hướng giúp giảm sụt giảm vốn nhưng <b>chưa có lợi thế lợi nhuận ổn định</b>. Xem tab "Phương pháp".</div>
+  <div class="notice">Công cụ sàng lọc tham khảo, <b>không phải khuyến nghị đầu tư</b>. Kiểm chứng trên toàn HOSE (2014–nay) cho thấy các quy tắc và mẫu hình kỹ thuật <b>chưa có lợi thế lợi nhuận ổn định</b>; bộ lọc cơ bản chưa được kiểm chứng. Xem tab "Phương pháp".</div>
   <section id="summary" class="cards"></section>
 
   <nav class="tabs" id="tabs">
-    <button data-tab="screen" class="on">Bộ lọc cổ phiếu</button>
+    <button data-tab="fund" class="on">Lọc cơ bản</button>
+    <button data-tab="tech">Lọc kỹ thuật</button>
     <button data-tab="alerts">Cảnh báo<span id="alertBadge" class="badge-n" hidden></span></button>
     <button data-tab="detail">Chi tiết mã</button>
     <button data-tab="guide">Phương pháp</button>
   </nav>
 
-  <section id="tab-screen">
+  <section id="tab-fund">
     <div class="panel">
-      <div class="filters">
-        <label class="f">Mã<input type="search" id="f-q" placeholder="VD: FPT"></label>
-        <label class="f">Xu hướng
-          <select id="f-state">
-            <option value="">Tất cả</option>
-            <option value="UP">Xu hướng tăng</option>
-            <option value="BASE">Tích lũy / đảo chiều</option>
-            <option value="TOP">Suy yếu</option>
-            <option value="DOWN">Xu hướng giảm</option>
-          </select>
-        </label>
-        <label class="f">Hành động
-          <select id="f-action">
-            <option value="">Tất cả</option>
-            <option>MUA</option><option>MUA THĂM DÒ</option><option>NẮM GIỮ</option>
-            <option>THEO DÕI</option><option>GIẢM</option><option>CHƯA MUA</option>
-          </select>
-        </label>
-        <label class="f">Cách đỉnh 52 tuần ≤ (%)<input type="number" id="f-dd" placeholder="bỏ trống" min="0" step="1"></label>
-        <label class="f">Điểm mô tả ≥<input type="number" id="f-score" value="0" min="0" max="100"></label>
-        <label class="f">GTGD TB 20 phiên ≥ (tỷ)<input type="number" id="f-val" value="5" min="0" step="1"></label>
-        <label class="f">ROE ≥ (%)<input type="number" id="f-roe" placeholder="bỏ trống" step="1"></label>
-        <label class="f">P/E ≤<input type="number" id="f-pe" placeholder="bỏ trống" step="1"></label>
-        <label class="f chk"><input type="checkbox" id="f-rs"> Mạnh hơn VN-Index (12 tháng)</label>
-        <label class="f chk"><input type="checkbox" id="f-watch"> Chỉ danh mục theo dõi</label>
-      </div>
-      <div class="presets">
-        <button data-preset="buy">Ứng viên mua dài hạn</button>
-        <button data-preset="early">Đảo chiều sớm</button>
-        <button data-preset="risk">Cần cảnh giác</button>
-        <button data-preset="clear">Xóa lọc</button>
-      </div>
-      <div class="count" id="count"></div>
-      <div class="tablewrap"><table id="tbl"></table></div>
+      <div class="hint">Chọn doanh nghiệp theo chất lượng và định giá. Ngân hàng, chứng khoán, bảo hiểm không có một số chỉ số (nợ vay, biên gộp) nên bị loại khi lọc theo chỉ số đó.</div>
+      <div class="filters" id="ff-box"></div>
+      <div class="presets" id="ff-presets"></div>
+      <div class="count" id="ff-count"></div>
+      <div class="tablewrap" id="ff-table"></div>
+      <div class="actionbar"><button id="btnToTech" class="primary">Lọc kỹ thuật trong các mã này →</button></div>
+    </div>
+  </section>
+
+  <section id="tab-tech" hidden>
+    <div class="panel">
+      <div class="hint">Tìm điểm vào lệnh theo xu hướng, chỉ báo và mẫu hình giá kèm khối lượng. Nhãn bằng chứng bên cạnh mẫu hình cho biết mức độ ủng hộ từ kiểm chứng trên HOSE.</div>
+      <div id="combo-chip" class="chip" hidden></div>
+      <div class="filters" id="tf-box"></div>
+      <div class="presets" id="tf-presets"></div>
+      <div class="count" id="tf-count"></div>
+      <div class="tablewrap" id="tf-table"></div>
     </div>
   </section>
 
@@ -85,25 +69,33 @@
 
   <section id="tab-guide" hidden>
     <div class="panel doc">
-      <h2>Cách app phân loại xu hướng</h2>
-      <p>Mọi phân tích dùng <b>nến tuần</b> (gộp từ nến ngày) để lọc nhiễu, phù hợp nhà đầu tư giữ trên một năm. Đường tham chiếu chính là <b>MA40 tuần</b> (xấp xỉ MA200 ngày) và độ dốc của nó trong 10 tuần gần nhất.</p>
+      <h2>Lọc cơ bản</h2>
+      <p>Dữ liệu lấy từ API công khai của VNDirect và chỉ có <b>số liệu mới nhất</b>, không có lịch sử. Vì vậy tôi <b>không kiểm chứng ngược</b> được bộ lọc cơ bản như đã làm với kỹ thuật. Các chỉ số: vốn hóa, P/E, P/B, ROE, ROA, tăng trưởng lợi nhuận ròng và doanh thu 4 quý, biên lợi nhuận gộp và ròng, nợ vay/vốn chủ, nợ vay/EBITDA, thanh toán hiện tại, dòng tiền kinh doanh/doanh thu, tỷ suất cổ tức. Phân ngành theo 19 nhóm ICB cấp 2. Nên so P/E trong cùng ngành; tùy chọn "P/E thấp hơn trung vị ngành" so với trung vị của các mã đã quét cùng ngành.</p>
+
+      <h2>Phân loại xu hướng</h2>
+      <p>Phân tích dùng <b>nến tuần</b> (gộp từ nến ngày). Đường tham chiếu chính là <b>MA40 tuần</b> (xấp xỉ MA200 ngày) và độ dốc của nó trong 10 tuần gần nhất.</p>
       <table>
         <tr><th class="l">Trạng thái</th><th class="l">Điều kiện</th><th class="l">Ý nghĩa</th></tr>
-        <tr><td class="l"><span class="b b-up">Xu hướng tăng</span></td><td class="l">Giá &gt; MA40T và MA40T dốc lên (&gt; +1%)</td><td class="l">Nên ưu tiên tìm điểm mua / nắm giữ</td></tr>
+        <tr><td class="l"><span class="b b-up">Xu hướng tăng</span></td><td class="l">Giá &gt; MA40T và MA40T dốc lên (&gt; +1%)</td><td class="l">Ưu tiên tìm điểm mua / nắm giữ</td></tr>
         <tr><td class="l"><span class="b b-info">Tích lũy / đảo chiều</span></td><td class="l">Giá &gt; MA40T nhưng MA40T đi ngang hoặc dốc xuống</td><td class="l">Mới vượt lên, cần xác nhận thêm</td></tr>
         <tr><td class="l"><span class="b b-warn">Suy yếu</span></td><td class="l">Giá &lt; MA40T nhưng MA40T chưa dốc xuống</td><td class="l">Xu hướng tăng có dấu hiệu gãy, giảm tỷ trọng</td></tr>
         <tr><td class="l"><span class="b b-down">Xu hướng giảm</span></td><td class="l">Giá &lt; MA40T và MA40T dốc xuống (&lt; −1%)</td><td class="l">Chưa có tín hiệu mua. Kiểm chứng không cho thấy việc tránh hay bắt đáy nhóm này có lợi</td></tr>
       </table>
       <h2>Điểm mô tả xu hướng (0–100)</h2>
-      <p>Gộp bảy thành phần: giá so với MA40T (20), độ dốc MA40T (20), MA10T trên MA40T (10), động lượng 12 tháng (15), sức mạnh tương đối so với VN-Index (15), khoảng cách tới đỉnh 52 tuần (10) và ADX tuần (10). Điểm chỉ <b>mô tả</b> mức độ rõ của xu hướng hiện tại, <b>không dự báo</b> lợi nhuận. Kiểm chứng cho thấy điểm này không xếp hạng đáng tin các mã (xem bên dưới).</p>
-      <h2>Tín hiệu</h2>
+      <p>Gộp bảy thành phần: giá so với MA40T (20), độ dốc MA40T (20), MA10T trên MA40T (10), động lượng 12 tháng (15), sức mạnh so với VN-Index (15), khoảng cách tới đỉnh 52 tuần (10) và ADX tuần (10). Điểm chỉ <b>mô tả</b> mức độ rõ của xu hướng hiện tại, <b>không dự báo</b> lợi nhuận.</p>
+
+      <h2>Chỉ báo và mẫu hình kỹ thuật</h2>
+      <p>Chỉ báo theo nến ngày: RSI(14), MACD(12,26,9), MA50/MA200 (cắt vàng/cắt tử trong 20 phiên), khối lượng 5 phiên so với trung bình 50 phiên. Mẫu hình nhận diện bằng quy tắc số trên nến tuần, kèm khối lượng tuần so với trung bình 10 tuần trước:</p>
       <ul>
-        <li><b>Bứt phá</b>: đóng cửa vượt đỉnh đóng cửa 52 tuần, khối lượng &gt; 1,3 lần trung bình 20 phiên (trong 10 phiên gần nhất).</li>
-        <li><b>Vượt MA40T</b>: nến tuần đóng cửa cắt lên MA40T trong 8 tuần gần nhất.</li>
-        <li><b>Điều chỉnh về MA10T</b>: cổ phiếu đang tăng, lùi 3–15% từ đỉnh và về sát MA10T, là vùng mua theo xu hướng.</li>
-        <li><b>Mức cắt lỗ động</b>: đỉnh đóng cửa 26 tuần trừ 3 lần ATR tuần. Giá thủng mức này thì hành động chuyển thành <b>GIẢM</b>.</li>
+        <li><b>Bứt phá nền giá:</b> đi ngang 8–30 tuần, biên độ nền ≤ 30%, đóng cửa tuần vượt đỉnh đóng cửa của nền, giá trên MA40T. Xác nhận khối lượng: ≥ 1,5 lần.</li>
+        <li><b>Nền thu hẹp (VCP):</b> ba nhịp 5 tuần liên tiếp biên độ co dần (mỗi nhịp ≤ 80% nhịp trước, nhịp cuối ≤ 12%), khối lượng cạn dần, giá trên MA40T. "Đang hình thành" hoặc "bứt phá" (≥ 1,4 lần).</li>
+        <li><b>Hai đáy:</b> hai đáy cách nhau 4–16 tuần, chênh ≤ 4%, đứng sau nhịp giảm ≥ 20%, đáy sau khối lượng nhỏ hơn, đóng cửa vượt đỉnh giữa. Xác nhận ≥ 1,3 lần.</li>
+        <li><b>Cờ:</b> sau nhịp tăng ≥ 30% trong ~8 tuần, nghỉ 1–5 tuần biên độ ≤ 15%, khối lượng co lại, rồi đóng cửa vượt cờ. Xác nhận ≥ 1,3 lần.</li>
+        <li><b>Gãy nền (cảnh báo):</b> từng sát đỉnh 52 tuần, tuần giảm ≥ 5% và thủng đáy 12 tuần. Xác nhận ≥ 1,5 lần.</li>
       </ul>
-      <h2>Kết quả kiểm chứng (401 mã HOSE, 2/2014 đến 12/2026)</h2>
+      <p>Tuần hiện tại chưa đóng nến nên khối lượng tuần đang thấp hơn thực tế; mẫu hình vừa xuất hiện trong tuần trước vẫn được hiển thị.</p>
+
+      <h2>Kết quả kiểm chứng xu hướng (401 mã HOSE, 2/2014 đến 12/2026)</h2>
       <p>Chia hai giai đoạn: huấn luyện 2014–2021 và kiểm tra ngoài mẫu 2022–nay (có đợt sập 2022). Mô phỏng danh mục chia đều, mua bán theo giá mở cửa tuần kế tiếp, phí 0,6% mỗi vòng, chỉ xét mã có giao dịch trung bình từ 5 tỷ đồng/phiên.</p>
       <table>
         <tr><th class="l">Chỉ tiêu</th><th>Huấn luyện</th><th>Kiểm tra</th></tr>
@@ -116,24 +108,49 @@
         <tr><td class="l">Tương quan hạng: động lượng 12 tháng</td><td>+4,8%</td><td>−8,2%</td></tr>
       </table>
       <ul>
-        <li>Quy tắc có lợi thế ở giai đoạn huấn luyện nhưng <b>không giữ được</b> khi kiểm tra. Chỉ 26% trong 288 cấu hình thử có Sharpe kiểm tra tốt hơn thị trường, và cấu hình tốt nhất ở huấn luyện vẫn lỗ ở kiểm tra.</li>
-        <li>Điểm mô tả và động lượng <b>đổi dấu</b> giữa hai giai đoạn nên không dùng để xếp hạng. Chỉ khoảng cách tới đỉnh 52 tuần giữ dấu dương ở cả hai giai đoạn (trong khoảng 66–70% số tuần), vì vậy bảng mặc định sắp xếp theo yếu tố này.</li>
+        <li>Quy tắc có lợi thế ở giai đoạn huấn luyện nhưng <b>không giữ được</b> khi kiểm tra. Chỉ 26% trong 288 cấu hình thử có Sharpe kiểm tra tốt hơn thị trường.</li>
+        <li>Điểm mô tả và động lượng <b>đổi dấu</b> giữa hai giai đoạn nên không dùng để xếp hạng. Chỉ khoảng cách tới đỉnh 52 tuần giữ dấu dương ở cả hai giai đoạn, nên bảng kỹ thuật mặc định sắp xếp theo yếu tố này.</li>
         <li>Quy tắc <b>giảm sụt giảm vốn</b> so với thị trường (cả 288 cấu hình đều có sụt giảm tối đa thấp hơn), nhưng chỉ bảo vệ một phần: năm 2022 lỗ khoảng 41% so với 50% của thị trường.</li>
-        <li>Trạng thái "Suy yếu" thua thị trường ở cả hai giai đoạn (2,0 và 3,7 điểm phần trăm sau 26 tuần), nên nhãn GIẢM có cơ sở hơn nhãn nào khác.</li>
-        <li><b>Giới hạn:</b> danh sách chỉ gồm mã đang niêm yết nên thiếu mã đã hủy niêm yết (thiên lệch người sống sót, làm kết quả đẹp hơn thực tế). Mô phỏng chưa tính thanh khoản và trượt giá khi vào lệnh thật, chỉ có khoảng 13 năm dữ liệu, và giá từ API công khai chưa đối chiếu với nguồn chính thức.</li>
+        <li>Trạng thái "Suy yếu" thua thị trường ở cả hai giai đoạn (2,0 và 3,7 điểm phần trăm sau 26 tuần).</li>
       </ul>
+
+      <h2>Kết quả kiểm chứng mẫu hình</h2>
+      <p>Đo lợi nhuận 26 tuần sau tín hiệu (mua giá mở cửa tuần kế tiếp) <b>vượt trung bình thị trường</b> bao nhiêu điểm phần trăm; mỗi mã giãn cách 8 tuần giữa hai tín hiệu cùng loại. Trong ngoặc là số tín hiệu.</p>
+      <table>
+        <tr><th class="l">Mẫu hình</th><th class="l">Khối lượng xác nhận</th><th>Huấn luyện</th><th>Kiểm tra</th></tr>
+        <tr><td class="l" rowspan="2">Bứt phá nền giá</td><td class="l">Có (≥ 1,5×)</td><td>+3,1% (1108)</td><td>+0,2% (1151)</td></tr>
+        <tr><td class="l">Không</td><td>+3,7% (1130)</td><td>+1,5% (1162)</td></tr>
+        <tr><td class="l">Nền thu hẹp, đang hình thành</td><td class="l">—</td><td>+1,8% (107)</td><td>+0,3% (166)</td></tr>
+        <tr><td class="l" rowspan="2">Nền thu hẹp, bứt phá</td><td class="l">Có (≥ 1,4×)</td><td>−3,3% (21)</td><td>+1,6% (24)</td></tr>
+        <tr><td class="l">Không</td><td>+10,9% (18)</td><td>−7,2% (21)</td></tr>
+        <tr><td class="l" rowspan="2">Hai đáy</td><td class="l">Có (≥ 1,3×)</td><td>+2,7% (75)</td><td>−0,3% (84)</td></tr>
+        <tr><td class="l">Không</td><td>+5,2% (32)</td><td>+12,2% (25)</td></tr>
+        <tr><td class="l" rowspan="2">Cờ</td><td class="l">Có (≥ 1,3×)</td><td>−0,3% (46)</td><td>−1,6% (44)</td></tr>
+        <tr><td class="l">Không</td><td>+9,7% (124)</td><td>+2,7% (94)</td></tr>
+        <tr><td class="l" rowspan="2">Gãy nền (cảnh báo)</td><td class="l">Có (≥ 1,5×)</td><td>−4,5% (112)</td><td>+0,3% (130)</td></tr>
+        <tr><td class="l">Không</td><td>−3,2% (281)</td><td>−2,5% (654)</td></tr>
+      </table>
+      <ul>
+        <li><b>Xác nhận bằng khối lượng không cải thiện kết quả</b> trong dữ liệu này. Với bứt phá nền giá, nhóm có khối lượng lớn cho vượt trội ≈ 0 ở giai đoạn kiểm tra, còn nhóm khối lượng thấp +1,5%. Đây là kết quả với các ngưỡng tôi chọn, ngưỡng hay cách định nghĩa khác có thể cho kết quả khác.</li>
+        <li>Các mẫu có lợi nhuận trung bình dương nhỏ nhưng <b>tỷ lệ thắng dưới 50% và trung vị âm</b>: lãi trung bình đến từ một số ít mã tăng rất mạnh.</li>
+        <li>Chỉ <b>gãy nền</b> cho tín hiệu cảnh báo khá nhất quán ở nhóm khối lượng thường (−3,2% và −2,5%); nhóm khối lượng lớn thì không ổn định.</li>
+        <li>Hai đáy, cờ, nền thu hẹp có <b>quá ít tín hiệu</b> (vài chục) để kết luận.</li>
+        <li>Các tín hiệu cách nhau ít tuần có thể chồng lấn nên độ tin cậy thống kê thực tế thấp hơn con số nominal.</li>
+      </ul>
+
       <h2>Cảnh báo</h2>
-      <p>Mỗi lần quét, app so sánh với phiên trước và liệt kê mã đổi trạng thái hoặc hành động, cùng các tín hiệu mới trong 7 ngày. Danh mục theo dõi (dấu ★) luôn được xếp lên đầu. App chưa tự đẩy thông báo ra ngoài: bạn mở app và bấm "Quét thị trường" mỗi cuối phiên hoặc cuối tuần.</p>
-      <h2>Nguồn dữ liệu</h2>
-      <p>Giá lịch sử và chỉ số cơ bản (P/E, ROE, tăng trưởng lợi nhuận) lấy từ API công khai của VNDirect, lưu đệm trong trình duyệt. Giá đã điều chỉnh theo quyền. Dữ liệu có thể chậm hoặc sai sót, hãy đối chiếu với công ty chứng khoán của bạn trước khi giao dịch.</p>
-      <div class="warnbox"><b>Lưu ý quan trọng:</b> đây là công cụ hỗ trợ phân tích kỹ thuật, không phải khuyến nghị đầu tư. Tín hiệu theo xu hướng chậm hơn đỉnh/đáy thực và có thể sai trong thị trường đi ngang. Phần "kiểm chứng nhanh" chỉ dựa trên khoảng 4 năm dữ liệu của một mã, không đảm bảo kết quả tương lai. Hãy tự chịu trách nhiệm với quyết định và phân bổ vốn của mình.</div>
+      <p>Mỗi lần quét, app so sánh với phiên trước và liệt kê mã đổi trạng thái hoặc hành động, cùng các tín hiệu và mẫu hình mới. Danh mục theo dõi (dấu ★) luôn nằm trên cùng. App chưa tự đẩy thông báo ra ngoài: bạn mở app và bấm "Quét thị trường" mỗi cuối phiên hoặc cuối tuần.</p>
+      <h2>Giới hạn chung</h2>
+      <p>Danh sách chỉ gồm mã đang niêm yết nên thiếu mã đã hủy niêm yết (thiên lệch người sống sót, làm kết quả đẹp hơn thực tế). Mô phỏng chưa tính thanh khoản và trượt giá khi vào lệnh thật, chỉ có khoảng 13 năm dữ liệu, và giá từ API công khai chưa đối chiếu với nguồn chính thức. Dữ liệu có thể chậm hoặc sai sót, hãy đối chiếu với công ty chứng khoán của bạn trước khi giao dịch.</p>
+      <div class="warnbox"><b>Lưu ý quan trọng:</b> đây là công cụ hỗ trợ phân tích, không phải khuyến nghị đầu tư. Tín hiệu theo xu hướng chậm hơn đỉnh/đáy thực và có thể sai trong thị trường đi ngang. Kết quả kiểm chứng không đảm bảo tương lai. Hãy tự chịu trách nhiệm với quyết định và phân bổ vốn của mình.</div>
     </div>
   </section>
 </main>
 <footer>Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư. Dữ liệu: VNDirect.</footer>
 
-<script src="data.js?v=20261202"></script>
-<script src="trend.js?v=20261202"></script>
-<script src="app.js?v=20261202"></script>
+<script src="data.js?v=20261203"></script>
+<script src="trend.js?v=20261203"></script>
+<script src="patterns.js?v=20261203"></script>
+<script src="app.js?v=20261203"></script>
 </body>
 </html>

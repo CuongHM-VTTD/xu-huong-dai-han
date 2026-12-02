@@ -1,4 +1,4 @@
-/* Giao diện và điều phối. */
+/* Giao diện và điều phối: lọc cơ bản, lọc kỹ thuật, cảnh báo, chi tiết. */
 (function () {
   const CK = window.CK;
   const $ = (s) => document.querySelector(s);
@@ -12,7 +12,8 @@
   const S = {
     rows: [], index: null, idxRoc: null, scannedAt: null, universe: 'vn30',
     watch: store.get('ck_watch', []), snap: store.get('ck_snap', {}), changes: [],
-    sort: { key: 'dd', dir: 1 }, limit: 250, chart: null, tf: 'W', detail: null, listing: null,
+    sort: { fund: { key: 'mcap', dir: -1 }, tech: { key: 'dd', dir: 1 } }, limit: { fund: 250, tech: 250 },
+    chart: null, tf: 'W', detail: null, listing: null, combo: null, sectors: [], sectorPE: {},
   };
 
   const STATE = {
@@ -23,16 +24,35 @@
     'MUA': 'b-up', 'MUA THĂM DÒ': 'b-up', 'NẮM GIỮ': 'b-info', 'THEO DÕI': 'b-gray', 'GIẢM': 'b-warn', 'CHƯA MUA': 'b-down',
   };
   const ACTIONS = ['MUA', 'MUA THĂM DÒ', 'NẮM GIỮ', 'THEO DÕI', 'GIẢM', 'CHƯA MUA'];
-  const fixOld = (a) => (a === 'TRÁNH' ? 'CHƯA MUA' : a); // tương thích kết quả lưu từ bản cũ
+  const fixOld = (a) => (a === 'TRÁNH' ? 'CHƯA MUA' : a);
+
+  // Mức độ ủng hộ của kiểm chứng trên HOSE (xem tab Phương pháp)
+  const EVID = {
+    BASE: 'Bằng chứng yếu: lợi nhuận vượt trội trung bình nhỏ, tỷ lệ thắng dưới 50%, khối lượng không cải thiện kết quả',
+    VCP_BREAK: 'Mẫu quá nhỏ (vài chục tín hiệu), chưa kết luận',
+    VCP_SETUP: 'Chưa thấy lợi thế sau 26 tuần (+1,8% / +0,3%)',
+    DOUBLE: 'Mẫu nhỏ, kết quả không ổn định giữa hai giai đoạn',
+    FLAG: 'Mẫu nhỏ, có khối lượng xác nhận cho kết quả âm',
+    BREAKDOWN: 'Cảnh báo có cơ sở ở nhóm khối lượng thường (−3,2% / −2,5% sau 26 tuần), không ổn định ở nhóm khối lượng lớn',
+  };
 
   /* ---------- Định dạng ---------- */
-  const pct = (x, d = 1) => (x == null || isNaN(x) ? '–' : (x * 100).toFixed(d) + '%');
-  const spct = (x, d = 1) => (x == null || isNaN(x) ? '–' : (x > 0 ? '+' : '') + (x * 100).toFixed(d) + '%');
+  const pct = (x, d = 1) => (x == null || isNaN(x) ? '–' : (x * 100).toFixed(d).replace('.', ',') + '%');
+  const spct = (x, d = 1) => (x == null || isNaN(x) ? '–' : (x > 0 ? '+' : '') + (x * 100).toFixed(d).replace('.', ',') + '%');
   const cls = (x) => (x == null || isNaN(x) ? 'mut' : x > 0 ? 'pos' : x < 0 ? 'neg' : 'mut');
   const num = (x, d = 1) => (x == null || isNaN(x) ? '–' : Number(x).toLocaleString('vi-VN', { maximumFractionDigits: d, minimumFractionDigits: d }));
   const dstr = (t) => { const d = new Date(t * 1000); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`; };
   const badgeState = (s) => `<span class="b ${STATE[s].c}">${STATE[s].t}</span>`;
-  const badgeAction = (a) => `<span class="b ${ACTION[a]}">${a}</span>`;
+  const badgeAction = (a) => `<span class="b ${ACTION[a] || 'b-gray'}">${esc(a)}</span>`;
+  const fu = (r) => r.fund || {};
+  const ind = (r) => r.ind || {};
+  const pats = (r) => r.patterns || [];
+  const star = (code) => `<span class="star ${S.watch.includes(code) ? 'on' : ''}" data-star="${esc(code)}" title="Thêm/bớt danh mục theo dõi">${S.watch.includes(code) ? '★' : '☆'}</span>`;
+  const patBadge = (p) => {
+    const c = p.bias === 'bear' ? 'b-down' : p.status === 'forming' ? 'b-info' : 'b-up';
+    const kl = p.status === 'forming' ? '' : `<span class="tag ${p.volOk ? 'ok' : ''}" title="Khối lượng tuần = ${num(p.volx, 1)} lần trung bình 10 tuần trước">${p.volOk ? 'KL xác nhận' : 'KL thấp'}</span>`;
+    return `<span class="pat" title="${esc(p.info + ' · ' + (EVID[p.type] || ''))}"><span class="b ${c}">${esc(p.label)}${p.age ? ' (tuần trước)' : ''}</span>${kl}</span>`;
+  };
 
   /* ---------- Quét thị trường ---------- */
   async function getUniverse() {
@@ -50,6 +70,14 @@
     p.querySelector('span').textContent = text;
   }
 
+  function computeSectorStats() {
+    const by = {};
+    for (const r of S.rows) { const pe = fu(r).pe; if (pe > 0 && pe < 200 && r.sector) (by[r.sector] = by[r.sector] || []).push(pe); }
+    S.sectorPE = {};
+    for (const k in by) { const a = by[k].sort((x, y) => x - y); if (a.length >= 3) S.sectorPE[k] = a[Math.floor(a.length / 2)]; }
+    S.sectors = [...new Set(S.rows.map((r) => r.sector).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
+  }
+
   async function scan(force) {
     const b1 = $('#btnScan'), b2 = $('#btnForce');
     b1.disabled = b2.disabled = true;
@@ -59,8 +87,7 @@
       const uni = await getUniverse();
       if (!uni.length) { alert('Danh sách mã trống. Hãy thêm mã vào danh mục theo dõi (dấu ★) hoặc chọn phạm vi khác.'); return; }
 
-      const idxRaw = await CK.fetchCandles('VNINDEX', { force });
-      const idxBars = CK.toBars(idxRaw);
+      const idxBars = CK.toBars(await CK.fetchCandles('VNINDEX', { force }));
       S.idxRoc = CK.roc(idxBars);
       S.index = idxBars ? CK.analyze(idxBars, { idxRoc: S.idxRoc }) : null;
 
@@ -75,14 +102,15 @@
         if (done % 5 === 0 || done === uni.length) setProgress(done, uni.length, `Đang phân tích ${done}/${uni.length} mã...`);
       });
 
-      setProgress(uni.length, uni.length, 'Đang lấy chỉ số cơ bản (P/E, ROE)...');
-      const fund = await CK.fetchRatios(rows.map((r) => r.code), { force });
-      for (const r of rows) r.fund = fund[r.code] || {};
+      setProgress(uni.length, uni.length, 'Đang lấy chỉ số cơ bản và phân ngành...');
+      const [fund, sectors] = await Promise.all([CK.fetchRatios(rows.map((r) => r.code), { force }), CK.fetchSectors().catch(() => ({}))]);
+      for (const r of rows) { r.fund = fund[r.code] || {}; r.sector = sectors[r.code] || 'Khác'; }
 
       S.rows = rows; S.scannedAt = Date.now();
+      computeSectorStats();
       computeChanges();
       store.set('ck_snap', S.snap);
-      CK.idbSet('results', { ts: S.scannedAt, universe: S.universe, rows, index: S.index, idxRoc: S.idxRoc, changes: S.changes });
+      CK.idbSet('results2', { ts: S.scannedAt, universe: S.universe, rows, index: S.index, idxRoc: S.idxRoc, changes: S.changes });
       renderAll();
       setProgress(1, 1, `Xong: ${rows.length} mã hợp lệ` + (skipped ? `, bỏ qua ${skipped} mã thiếu dữ liệu/ngừng giao dịch` : '') + (fail ? `, ${fail} mã lỗi mạng` : ''));
       setTimeout(() => { $('#progress').hidden = true; }, 5000);
@@ -93,7 +121,6 @@
     }
   }
 
-  /* So sánh với lần quét ở phiên giao dịch trước để tạo cảnh báo. */
   function computeChanges() {
     const changes = [];
     for (const r of S.rows) {
@@ -102,9 +129,7 @@
       let base = null;
       if (prev) base = prev.cur.date === r.lastDate ? prev.base : prev.cur;
       S.snap[r.code] = { cur, base };
-      if (base && (base.state !== cur.state || base.action !== cur.action)) {
-        changes.push({ code: r.code, from: base, to: cur });
-      }
+      if (base && (base.state !== cur.state || base.action !== cur.action)) changes.push({ code: r.code, from: base, to: cur });
     }
     S.changes = changes;
   }
@@ -130,79 +155,176 @@
       <div class="card"><div class="k">Cập nhật</div><div class="v" style="font-size:16px">${new Date(S.scannedAt).toLocaleString('vi-VN')}</div><div class="s">Phiên dữ liệu mới nhất ${dstr(Math.max(...S.rows.map((r) => r.lastDate)))}</div></div>`;
   }
 
-  /* ---------- Bảng bộ lọc ---------- */
-  const COLS = [
-    { k: 'code', t: 'Mã', l: 1, v: (r) => r.code, h: (r) => `<span class="star ${S.watch.includes(r.code) ? 'on' : ''}" data-star="${r.code}" title="Thêm/bớt danh mục theo dõi">${S.watch.includes(r.code) ? '★' : '☆'}</span> ${esc(r.code)}<small>${esc(r.floor)}</small>`, c: 'code l' },
-    { k: 'px', t: 'Giá (nghìn đ)', v: (r) => r.px, h: (r) => num(r.px, 2) },
-    { k: 'state', t: 'Xu hướng', l: 1, v: (r) => ['UP', 'BASE', 'TOP', 'DOWN'].indexOf(r.state), h: (r) => badgeState(r.state), c: 'l' },
-    { k: 'score', t: 'Điểm (mô tả)', v: (r) => r.score, h: (r) => `<span class="scorebar"><i style="width:${r.score}%"></i></span>${r.score}` },
-    { k: 'action', t: 'Hành động', l: 1, v: (r) => ACTIONS.indexOf(r.action), h: (r) => badgeAction(r.action), c: 'l' },
-    { k: 'distMa40', t: 'So MA40T', v: (r) => r.distMa40, h: (r) => `<span class="${cls(r.distMa40)}">${spct(r.distMa40)}</span>` },
-    { k: 'slope', t: 'Dốc MA40T', v: (r) => r.slope, h: (r) => `<span class="${cls(r.slope)}">${spct(r.slope)}</span>` },
-    { k: 'roc', t: '12 tháng', v: (r) => r.roc, h: (r) => `<span class="${cls(r.roc)}">${spct(r.roc, 0)}</span>` },
-    { k: 'rs', t: 'RS vs VNI', v: (r) => r.rs, h: (r) => `<span class="${cls(r.rs)}">${spct(r.rs, 0)}</span>` },
-    { k: 'dd', t: 'Cách đỉnh 52T', v: (r) => r.dd, h: (r) => pct(r.dd, 0) },
-    { k: 'adx', t: 'ADX', v: (r) => r.adx, h: (r) => num(r.adx, 0) },
-    { k: 'avgVal', t: 'GTGD (tỷ)', v: (r) => r.avgVal, h: (r) => num(r.avgVal, 1) },
-    { k: 'pe', t: 'P/E', v: (r) => (r.fund || {}).pe, h: (r) => num((r.fund || {}).pe, 1) },
-    { k: 'roe', t: 'ROE', v: (r) => (r.fund || {}).roe, h: (r) => pct((r.fund || {}).roe, 0) },
-    { k: 'sig', t: 'Tín hiệu', l: 1, v: (r) => r.signals.length, h: (r) => r.signals.map((s) => esc(s.label)).join('; ') || '<span class="mut">–</span>', c: 'l' },
+  /* ---------- Cấu hình bộ lọc ---------- */
+  const numF = (k, t, test, extra = {}) => ({ k, t, type: 'num', test, ...extra });
+  const FF = [
+    { k: 'q', t: 'Mã', type: 'text', ph: 'VD: FPT', test: (r, v) => r.code.includes(v.toUpperCase()) },
+    { k: 'sector', t: 'Ngành', type: 'select', opts: () => [['', 'Tất cả'], ...S.sectors.map((s) => [s, s])], test: (r, v) => r.sector === v },
+    numF('val', 'GTGD TB 20 phiên ≥ (tỷ)', (r, v) => r.avgVal >= v, { def: 5 }),
+    numF('mcap', 'Vốn hóa ≥ (tỷ)', (r, v) => fu(r).mcap / 1e9 >= v),
+    numF('pe', 'P/E ≤', (r, v) => fu(r).pe > 0 && fu(r).pe <= v),
+    { k: 'peSec', t: 'P/E thấp hơn trung vị ngành', type: 'check', test: (r) => { const m = S.sectorPE[r.sector]; return fu(r).pe > 0 && m != null && fu(r).pe < m; } },
+    numF('pb', 'P/B ≤', (r, v) => fu(r).pb > 0 && fu(r).pb <= v),
+    numF('roe', 'ROE ≥ (%)', (r, v) => fu(r).roe * 100 >= v),
+    numF('roa', 'ROA ≥ (%)', (r, v) => fu(r).roa * 100 >= v),
+    numF('npg', 'Tăng trưởng LN ròng 4 quý ≥ (%)', (r, v) => fu(r).npg * 100 >= v),
+    numF('revg', 'Tăng trưởng doanh thu 4 quý ≥ (%)', (r, v) => fu(r).revg * 100 >= v),
+    numF('gm', 'Biên lợi nhuận gộp ≥ (%)', (r, v) => fu(r).gm * 100 >= v),
+    numF('nm', 'Biên lợi nhuận ròng ≥ (%)', (r, v) => fu(r).nm * 100 >= v),
+    numF('de', 'Nợ vay / vốn chủ ≤ (lần)', (r, v) => fu(r).de <= v),
+    numF('debtEbitda', 'Nợ vay / EBITDA ≤ (lần)', (r, v) => fu(r).debtEbitda <= v),
+    numF('cur', 'Thanh toán hiện tại ≥ (lần)', (r, v) => fu(r).cur >= v),
+    numF('cfo', 'Dòng tiền KD / doanh thu ≥ (%)', (r, v) => fu(r).cfo * 100 >= v),
+    numF('dy', 'Tỷ suất cổ tức ≥ (%)', (r, v) => fu(r).dy * 100 >= v),
+    { k: 'watch', t: 'Chỉ danh mục theo dõi', type: 'check', test: (r) => S.watch.includes(r.code) },
   ];
 
-  function readFilters() {
-    const n = (id) => { const v = $(id).value; return v === '' ? null : Number(v); };
-    return {
-      q: $('#f-q').value.trim().toUpperCase(), state: $('#f-state').value, action: $('#f-action').value,
-      score: n('#f-score') || 0, val: n('#f-val') || 0, roe: n('#f-roe'), pe: n('#f-pe'), dd: n('#f-dd'),
-      rs: $('#f-rs').checked, watch: $('#f-watch').checked,
-    };
+  const bullPat = (r, volOnly) => pats(r).filter((p) => p.bias === 'bull' && (!volOnly || p.status === 'forming' || p.volOk));
+  const TF = [
+    { k: 'q', t: 'Mã', type: 'text', ph: 'VD: FPT', test: (r, v) => r.code.includes(v.toUpperCase()) },
+    { k: 'state', t: 'Xu hướng', type: 'select', opts: () => [['', 'Tất cả'], ['UP', 'Xu hướng tăng'], ['BASE', 'Tích lũy / đảo chiều'], ['TOP', 'Suy yếu'], ['DOWN', 'Xu hướng giảm']], test: (r, v) => r.state === v },
+    { k: 'action', t: 'Hành động', type: 'select', opts: () => [['', 'Tất cả'], ...ACTIONS.map((a) => [a, a])], test: (r, v) => r.action === v },
+    numF('dd', 'Cách đỉnh 52 tuần ≤ (%)', (r, v) => r.dd * 100 <= v),
+    numF('rsiMin', 'RSI(14) ≥', (r, v) => ind(r).rsi >= v),
+    numF('rsiMax', 'RSI(14) ≤', (r, v) => ind(r).rsi <= v),
+    { k: 'macd', t: 'MACD', type: 'select', opts: () => [['', 'Bất kỳ'], ['pos', 'Histogram > 0'], ['up', 'Cắt lên (5 phiên)'], ['down', 'Cắt xuống (5 phiên)']], test: (r, v) => (v === 'pos' ? ind(r).macdHist > 0 : ind(r).macdCross === v) },
+    { k: 'ma', t: 'MA ngày', type: 'select', opts: () => [['', 'Bất kỳ'], ['above200', 'Giá trên MA200'], ['golden', 'Cắt vàng MA50/200 (20 phiên)'], ['death', 'Cắt tử MA50/200 (20 phiên)']], test: (r, v) => (v === 'above200' ? r.px > ind(r).ma200 : ind(r).golden === v) },
+    numF('volx', 'KL 5 phiên / TB 50 ≥ (lần)', (r, v) => ind(r).volx5 >= v),
+    { k: 'pattern', t: 'Mẫu hình', type: 'select', opts: () => [['', 'Tất cả'], ['ANY_BULL', 'Có mẫu hình tăng'], ['BASE', 'Bứt phá nền giá'], ['VCP_SETUP', 'Nền thu hẹp: đang hình thành'], ['VCP_BREAK', 'Nền thu hẹp: bứt phá'], ['DOUBLE', 'Hai đáy'], ['FLAG', 'Cờ'], ['BREAKDOWN', 'Gãy nền (cảnh báo)']],
+      test: (r, v, all) => (v === 'ANY_BULL' ? bullPat(r, all.patVol).length > 0 : pats(r).some((p) => p.type === v && (!all.patVol || p.status === 'forming' || p.volOk))) },
+    { k: 'patVol', t: 'Mẫu hình phải có KL xác nhận', type: 'check', test: () => true },
+    numF('val', 'GTGD TB 20 phiên ≥ (tỷ)', (r, v) => r.avgVal >= v, { def: 5 }),
+    { k: 'watch', t: 'Chỉ danh mục theo dõi', type: 'check', test: (r) => S.watch.includes(r.code) },
+  ];
+
+  const FUND_PRESETS = {
+    quality: { label: 'Chất lượng, ít nợ', v: { roe: 15, de: 1, npg: 10, mcap: 1000 } },
+    value: { label: 'Giá hợp lý', v: { pe: 15, pb: 2.5, roe: 12 } },
+    growth: { label: 'Tăng trưởng', v: { revg: 15, npg: 20, roe: 12 } },
+    dividend: { label: 'Cổ tức', v: { dy: 5, de: 1.5 } },
+    clear: { label: 'Xóa lọc', v: {} },
+  };
+  const TECH_PRESETS = {
+    nearhigh: { label: 'Xu hướng tăng, sát đỉnh', v: { state: 'UP', dd: 10 } },
+    pullback: { label: 'Điều chỉnh trong xu hướng tăng', v: { state: 'UP', rsiMax: 50, dd: 20 } },
+    base: { label: 'Bứt phá nền giá', v: { pattern: 'BASE' } },
+    vcp: { label: 'Nền thu hẹp đang hình thành', v: { pattern: 'VCP_SETUP' } },
+    breakdown: { label: 'Cảnh báo gãy nền', v: { pattern: 'BREAKDOWN' } },
+    clear: { label: 'Xóa lọc', v: {} },
+  };
+
+  function renderFilterBox(box, cfg) {
+    box.innerHTML = cfg.map((f) => {
+      if (f.type === 'select') return `<label class="f">${f.t}<select data-f="${f.k}">${f.opts().map((o) => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></label>`;
+      if (f.type === 'check') return `<label class="f chk"><input type="checkbox" data-f="${f.k}"> ${f.t}</label>`;
+      return `<label class="f">${f.t}<input type="${f.type === 'text' ? 'search' : 'number'}" data-f="${f.k}" step="any" ${f.ph ? `placeholder="${f.ph}"` : ''} ${f.def != null ? `value="${f.def}"` : ''}></label>`;
+    }).join('');
+  }
+  function readF(box, cfg) {
+    const v = {};
+    for (const f of cfg) {
+      const el = box.querySelector(`[data-f="${f.k}"]`);
+      if (!el) { v[f.k] = null; continue; }
+      if (f.type === 'check') v[f.k] = el.checked ? true : null;
+      else if (f.type === 'select' || f.type === 'text') v[f.k] = el.value === '' ? null : el.value;
+      else v[f.k] = el.value === '' ? null : Number(el.value);
+    }
+    return v;
+  }
+  function setF(box, cfg, vals) {
+    for (const f of cfg) {
+      const el = box.querySelector(`[data-f="${f.k}"]`);
+      if (!el) continue;
+      const x = vals[f.k];
+      if (f.type === 'check') el.checked = !!x;
+      else el.value = x != null ? x : f.def != null ? f.def : '';
+    }
+  }
+  function renderPresets(el, presets, kind) {
+    el.innerHTML = Object.entries(presets).map(([k, p]) => `<button data-preset="${k}" data-kind="${kind}">${p.label}</button>`).join('');
   }
 
-  function filteredRows() {
-    const f = readFilters();
-    const rows = S.rows.filter((r) => {
-      const fu = r.fund || {};
-      if (f.q && !r.code.includes(f.q)) return false;
-      if (f.state && r.state !== f.state) return false;
-      if (f.action && r.action !== f.action) return false;
-      if (r.score < f.score) return false;
-      if (r.avgVal < f.val) return false;
-      if (f.rs && !(r.rs > 0)) return false;
-      if (f.dd != null && !(r.dd * 100 <= f.dd)) return false;
-      if (f.watch && !S.watch.includes(r.code)) return false;
-      if (f.roe != null && !(fu.roe * 100 >= f.roe)) return false;
-      if (f.pe != null && !(fu.pe > 0 && fu.pe <= f.pe)) return false;
-      return true;
-    });
-    const col = COLS.find((c) => c.k === S.sort.key) || COLS[3];
-    const dir = S.sort.dir;
+  /* ---------- Cột bảng ---------- */
+  const mcapBn = (r) => (fu(r).mcap ? fu(r).mcap / 1e9 : null);
+  const COLS_FUND = [
+    { k: 'code', t: 'Mã', l: 1, v: (r) => r.code, h: (r) => `${star(r.code)} ${esc(r.code)}<small>${esc(r.floor)}</small>`, c: 'code l' },
+    { k: 'sector', t: 'Ngành', l: 1, v: (r) => r.sector || '', h: (r) => esc(r.sector || '–'), c: 'l' },
+    { k: 'mcap', t: 'Vốn hóa (tỷ)', v: mcapBn, h: (r) => num(mcapBn(r), 0) },
+    { k: 'pe', t: 'P/E', v: (r) => fu(r).pe, h: (r) => num(fu(r).pe, 1) },
+    { k: 'pb', t: 'P/B', v: (r) => fu(r).pb, h: (r) => num(fu(r).pb, 2) },
+    { k: 'roe', t: 'ROE', v: (r) => fu(r).roe, h: (r) => pct(fu(r).roe, 1) },
+    { k: 'npg', t: 'LN ròng 4Q', v: (r) => fu(r).npg, h: (r) => `<span class="${cls(fu(r).npg)}">${spct(fu(r).npg, 0)}</span>` },
+    { k: 'revg', t: 'Doanh thu 4Q', v: (r) => fu(r).revg, h: (r) => `<span class="${cls(fu(r).revg)}">${spct(fu(r).revg, 0)}</span>` },
+    { k: 'gm', t: 'Biên gộp', v: (r) => fu(r).gm, h: (r) => pct(fu(r).gm, 0) },
+    { k: 'nm', t: 'Biên ròng', v: (r) => fu(r).nm, h: (r) => pct(fu(r).nm, 0) },
+    { k: 'de', t: 'Nợ/Vốn chủ', v: (r) => fu(r).de, h: (r) => num(fu(r).de, 2) },
+    { k: 'debtEbitda', t: 'Nợ/EBITDA', v: (r) => fu(r).debtEbitda, h: (r) => num(fu(r).debtEbitda, 1) },
+    { k: 'dy', t: 'Cổ tức', v: (r) => fu(r).dy, h: (r) => pct(fu(r).dy, 1) },
+    { k: 'avgVal', t: 'GTGD (tỷ)', v: (r) => r.avgVal, h: (r) => num(r.avgVal, 1) },
+    { k: 'state', t: 'Xu hướng', l: 1, v: (r) => ['UP', 'BASE', 'TOP', 'DOWN'].indexOf(r.state), h: (r) => badgeState(r.state), c: 'l' },
+  ];
+  const macdText = (r) => { const i = ind(r); if (i.macdHist == null) return '–'; const cr = i.macdCross === 'up' ? ' ↑cắt' : i.macdCross === 'down' ? ' ↓cắt' : ''; return `<span class="${cls(i.macdHist)}">${i.macdHist > 0 ? '+' : '−'}</span>${cr}`; };
+  const maText = (r) => { const i = ind(r); const a = i.ma200 != null ? (r.px > i.ma200 ? '>MA200' : '<MA200') : '–'; const g = i.golden === 'golden' ? ' · cắt vàng' : i.golden === 'death' ? ' · cắt tử' : ''; return a + g; };
+  const COLS_TECH = [
+    { k: 'code', t: 'Mã', l: 1, v: (r) => r.code, h: (r) => `${star(r.code)} ${esc(r.code)}<small>${esc(r.floor)}</small>`, c: 'code l' },
+    { k: 'px', t: 'Giá (nghìn đ)', v: (r) => r.px, h: (r) => num(r.px, 2) },
+    { k: 'state', t: 'Xu hướng', l: 1, v: (r) => ['UP', 'BASE', 'TOP', 'DOWN'].indexOf(r.state), h: (r) => badgeState(r.state), c: 'l' },
+    { k: 'action', t: 'Hành động', l: 1, v: (r) => ACTIONS.indexOf(r.action), h: (r) => badgeAction(r.action), c: 'l' },
+    { k: 'dd', t: 'Cách đỉnh 52T', v: (r) => r.dd, h: (r) => pct(r.dd, 0) },
+    { k: 'rsi', t: 'RSI', v: (r) => ind(r).rsi, h: (r) => num(ind(r).rsi, 0) },
+    { k: 'macd', t: 'MACD', v: (r) => ind(r).macdHist, h: macdText },
+    { k: 'ma', t: 'MA ngày', l: 1, v: (r) => (ind(r).ma200 != null ? r.px / ind(r).ma200 : null), h: maText, c: 'l' },
+    { k: 'volx', t: 'KL 5p/TB50', v: (r) => ind(r).volx5, h: (r) => (ind(r).volx5 != null ? '×' + num(ind(r).volx5, 2) : '–') },
+    { k: 'avgVal', t: 'GTGD (tỷ)', v: (r) => r.avgVal, h: (r) => num(r.avgVal, 1) },
+    { k: 'pat', t: 'Mẫu hình', l: 1, v: (r) => pats(r).length, h: (r) => (pats(r).length ? pats(r).map(patBadge).join('') : '<span class="mut">–</span>'), c: 'l wrap' },
+    { k: 'sig', t: 'Tín hiệu xu hướng', l: 1, v: (r) => r.signals.length, h: (r) => r.signals.map((s) => esc(s.label)).join('; ') || '<span class="mut">–</span>', c: 'l wrap' },
+  ];
+
+  /* ---------- Bảng ---------- */
+  const KIND = {
+    fund: { cols: COLS_FUND, cfg: FF, box: '#ff-box', count: '#ff-count', wrap: '#ff-table' },
+    tech: { cols: COLS_TECH, cfg: TF, box: '#tf-box', count: '#tf-count', wrap: '#tf-table' },
+  };
+
+  function filteredRows(kind) {
+    const K = KIND[kind];
+    const vals = readF($(K.box), K.cfg);
+    let rows = S.rows.filter((r) => K.cfg.every((f) => vals[f.k] == null || f.test(r, vals[f.k], vals)));
+    if (kind === 'tech' && S.combo) rows = rows.filter((r) => S.combo.has(r.code));
+    const col = K.cols.find((c) => c.k === S.sort[kind].key) || K.cols[0];
+    const dir = S.sort[kind].dir;
     rows.sort((a, b) => {
       const x = col.v(a), y = col.v(b);
-      if (x == null && y == null) return 0;
-      if (x == null) return 1;
-      if (y == null) return -1;
-      if (typeof x === 'string') return x.localeCompare(y) * dir;
+      if (x == null || x !== x) return (y == null || y !== y) ? 0 : 1;
+      if (y == null || y !== y) return -1;
+      if (typeof x === 'string') return x.localeCompare(y, 'vi') * dir;
       return (x - y) * dir;
     });
     return rows;
   }
 
-  function renderTable() {
-    const tbl = $('#tbl');
+  function renderTable(kind) {
+    const K = KIND[kind];
+    const wrap = $(K.wrap);
     if (!S.rows.length) {
-      tbl.innerHTML = '';
-      $('#count').innerHTML = '';
-      tbl.parentElement.innerHTML = '<div class="empty"><b>Chưa có dữ liệu.</b><br>Chọn phạm vi rồi bấm "Quét thị trường". Lần đầu quét VN30 mất khoảng 10 giây; toàn sàn HOSE vài phút.</div><table id="tbl"></table>';
+      $(K.count).textContent = '';
+      wrap.innerHTML = '<div class="empty"><b>Chưa có dữ liệu.</b><br>Chọn phạm vi rồi bấm "Quét thị trường". Lần đầu quét VN30 mất khoảng 10 giây; toàn sàn HOSE vài phút.</div>';
       return;
     }
-    const rows = filteredRows();
-    $('#count').textContent = `Hiển thị ${Math.min(rows.length, S.limit)}/${rows.length} mã khớp bộ lọc (trong ${S.rows.length} mã đã quét). Bấm tiêu đề cột để sắp xếp, bấm dòng để xem chi tiết.`;
-    const head = COLS.map((c) => `<th class="${c.l ? 'l' : ''}" data-sort="${c.k}">${c.t}${S.sort.key === c.k ? (S.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
-    const body = rows.slice(0, S.limit).map((r) =>
-      `<tr data-code="${esc(r.code)}">${COLS.map((c) => `<td class="${c.c || ''}">${c.h(r)}</td>`).join('')}</tr>`).join('');
-    const wrap = $('#tbl').parentElement;
-    wrap.innerHTML = `<table id="tbl"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>` +
-      (rows.length > S.limit ? `<div class="count"><button id="btnMore">Hiện thêm 250 mã</button></div>` : '');
+    const rows = filteredRows(kind);
+    const lim = S.limit[kind];
+    $(K.count).textContent = `Hiển thị ${Math.min(rows.length, lim)}/${rows.length} mã khớp bộ lọc (trong ${S.rows.length} mã đã quét). Bấm tiêu đề cột để sắp xếp, bấm dòng để xem chi tiết.`;
+    const sk = S.sort[kind];
+    const head = K.cols.map((c) => `<th class="${c.l ? 'l' : ''}" data-sort="${c.k}" data-kind="${kind}">${c.t}${sk.key === c.k ? (sk.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
+    const body = rows.slice(0, lim).map((r) => `<tr data-code="${esc(r.code)}">${K.cols.map((c) => `<td class="${c.c || ''}">${c.h(r)}</td>`).join('')}</tr>`).join('');
+    wrap.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>` +
+      (rows.length > lim ? `<div class="count"><button data-more="${kind}">Hiện thêm 250 mã</button></div>` : '');
+  }
+
+  function renderCombo() {
+    const chip = $('#combo-chip');
+    chip.hidden = !S.combo;
+    if (S.combo) chip.innerHTML = `Đang lọc trong ${S.combo.size} mã từ bộ lọc cơ bản <button id="btnComboClear">Bỏ</button>`;
   }
 
   /* ---------- Cảnh báo ---------- */
@@ -211,17 +333,18 @@
     if (!S.rows.length) { el.innerHTML = '<div class="panel empty"><b>Chưa có dữ liệu.</b><br>Hãy quét thị trường trước.</div>'; return; }
     const w = (c) => (S.watch.includes(c) ? 0 : 1);
     const chg = [...S.changes].sort((a, b) => w(a.code) - w(b.code));
-    const sigRows = S.rows.filter((r) => r.signals.some((s) => (r.lastDate - s.date) / 86400 <= 7))
+    const recentPat = (r) => pats(r).filter((p) => p.status !== 'forming');
+    const sigRows = S.rows.filter((r) => r.signals.some((s) => (r.lastDate - s.date) / 86400 <= 7) || recentPat(r).length)
       .sort((a, b) => w(a.code) - w(b.code) || b.score - a.score);
-    const sigLines = sigRows.map((r) => `<tr data-code="${esc(r.code)}"><td class="l code">${S.watch.includes(r.code) ? '★ ' : ''}${esc(r.code)}</td><td class="l">${badgeAction(r.action)}</td><td class="l">${r.signals.map((s) => esc(s.label)).join('; ')}</td><td>${r.score}</td></tr>`).join('');
-    const chgLines = chg.map((c) => `<tr data-code="${esc(c.code)}"><td class="l code">${S.watch.includes(c.code) ? '★ ' : ''}${esc(c.code)}</td><td class="l">${STATE[c.from.state].t} → <b>${STATE[c.to.state].t}</b></td><td class="l">${c.from.action} → ${badgeAction(c.to.action)}</td></tr>`).join('');
+    const sigLines = sigRows.map((r) => `<tr data-code="${esc(r.code)}"><td class="l code">${S.watch.includes(r.code) ? '★ ' : ''}${esc(r.code)}</td><td class="l">${badgeAction(r.action)}</td><td class="l wrap">${[...r.signals.filter((s) => (r.lastDate - s.date) / 86400 <= 7).map((s) => esc(s.label)), ...recentPat(r).map(patBadge)].join('; ')}</td></tr>`).join('');
+    const chgLines = chg.map((c) => `<tr data-code="${esc(c.code)}"><td class="l code">${S.watch.includes(c.code) ? '★ ' : ''}${esc(c.code)}</td><td class="l">${STATE[c.from.state].t} → <b>${STATE[c.to.state].t}</b></td><td class="l">${esc(c.from.action)} → ${badgeAction(c.to.action)}</td></tr>`).join('');
     el.innerHTML = `<div class="twocol">
       <div class="panel sect"><h3>Đổi trạng thái so với phiên trước (${chg.length})</h3>
         ${chg.length ? `<div class="tablewrap"><table><thead><tr><th class="l">Mã</th><th class="l">Xu hướng</th><th class="l">Hành động</th></tr></thead><tbody>${chgLines}</tbody></table></div>`
         : `<div class="empty">${Object.values(S.snap).some((s) => s.base) ? 'Không có mã nào đổi trạng thái.' : 'Đây là lần quét đầu tiên. Quét lại ở phiên sau để thấy thay đổi.'}</div>`}
       </div>
-      <div class="panel sect"><h3>Tín hiệu mới trong 7 ngày (${sigRows.length})</h3>
-        ${sigRows.length ? `<div class="tablewrap"><table><thead><tr><th class="l">Mã</th><th class="l">Hành động</th><th class="l">Tín hiệu</th><th>Điểm</th></tr></thead><tbody>${sigLines}</tbody></table></div>` : '<div class="empty">Chưa có tín hiệu mới.</div>'}
+      <div class="panel sect"><h3>Tín hiệu và mẫu hình mới (${sigRows.length})</h3>
+        ${sigRows.length ? `<div class="tablewrap"><table><thead><tr><th class="l">Mã</th><th class="l">Hành động</th><th class="l">Tín hiệu</th></tr></thead><tbody>${sigLines}</tbody></table></div>` : '<div class="empty">Chưa có tín hiệu mới.</div>'}
       </div></div>`;
     const badge = $('#alertBadge');
     const n = S.watch.length ? chg.filter((c) => S.watch.includes(c.code)).length : chg.length;
@@ -248,10 +371,18 @@
     if (!S.listing) { try { S.listing = await CK.fetchListing(); } catch (e) { S.listing = []; } }
     const info = S.listing.find((x) => x.code === code);
     const row = S.rows.find((r) => r.code === code);
-    let fu = row && row.fund;
-    if (!fu) { try { fu = (await CK.fetchRatios([code]))[code]; } catch (e) { fu = {}; } }
-    fu = fu || {};
+    let f = row && row.fund;
+    if (!f) { try { f = (await CK.fetchRatios([code]))[code]; } catch (e) { f = {}; } }
+    f = f || {};
     if (S.detail !== code) return;
+
+    const pl = res.patterns || [];
+    const patBox = `<div class="panel box"><h3>Chỉ báo và mẫu hình</h3><div class="kv">
+        <span>RSI(14)</span><span>${num(res.ind && res.ind.rsi, 0)}</span>
+        <span>MACD histogram</span><span class="${cls(res.ind && res.ind.macdHist)}">${res.ind && res.ind.macdHist != null ? (res.ind.macdHist > 0 ? 'dương' : 'âm') : '–'}${res.ind && res.ind.macdCross ? (res.ind.macdCross === 'up' ? ', vừa cắt lên' : ', vừa cắt xuống') : ''}</span>
+        <span>MA50 / MA200 ngày</span><span>${num(res.ind && res.ind.ma50, 2)} / ${num(res.ind && res.ind.ma200, 2)}</span>
+        <span>KL 5 phiên / TB 50</span><span>${res.ind && res.ind.volx5 != null ? '×' + num(res.ind.volx5, 2) : '–'}</span></div>
+        ${pl.length ? `<ul class="why">${pl.map((p) => `<li><b>${esc(p.label)}</b>${p.age ? ' (tuần trước)' : ''}: ${esc(p.info)}. ${p.status === 'forming' ? '' : p.volOk ? 'Có xác nhận khối lượng. ' : 'Khối lượng thấp. '}<span class="mut">${esc(EVID[p.type] || '')}</span></li>`).join('')}</ul>` : '<div class="note">Hiện chưa có mẫu hình nào được nhận diện.</div>'}</div>`;
 
     const side = !res.state ? `<div class="panel box"><h3>Không đủ dữ liệu</h3><p>Mã này có dưới 1 năm dữ liệu giao dịch hoặc đã ngừng giao dịch, nên chưa phân loại xu hướng dài hạn.</p></div>` : `
       <div class="panel box"><h3>Nhận định</h3>
@@ -261,14 +392,13 @@
         <span>Cắt lỗ động gợi ý</span><span>${res.stop != null ? num(res.stop, 2) + ' (' + spct(res.stop / res.px - 1) + ')' : '–'}</span>
         <span>Đỉnh / đáy 52 tuần</span><span>${num(res.high52, 2)} / ${num(res.low52, 2)}</span></div>
         <ul class="why">${whyList(res).map((t) => `<li>${t}</li>`).join('')}</ul>
-      </div>
+      </div>${patBox}
       <div class="panel box"><h3>Sức mạnh &amp; thanh khoản</h3><div class="kv">
         <span>Tăng 12 tháng</span><span class="${cls(res.roc)}">${spct(res.roc, 0)}</span>
         <span>So với VN-Index</span><span class="${cls(res.rs)}">${spct(res.rs, 0)}</span>
         <span>ADX tuần</span><span>${num(res.adx, 0)}</span>
         <span>Dốc MA40T (10 tuần)</span><span class="${cls(res.slope)}">${spct(res.slope)}</span>
-        <span>GTGD TB 20 phiên</span><span>${num(res.avgVal, 1)} tỷ</span>
-        <span>KL 5 phiên / TB 50</span><span>${res.volRatio != null ? 'x' + num(res.volRatio, 2) : '–'}</span></div></div>`;
+        <span>GTGD TB 20 phiên</span><span>${num(res.avgVal, 1)} tỷ</span></div></div>`;
 
     const tst = hist.test;
     const test = tst.years >= 1 ? `<div class="panel box"><h3>Kiểm chứng nhanh (${num(tst.years, 1)} năm)</h3><div class="kv">
@@ -280,14 +410,19 @@
         <div class="note">Quy tắc: mua khi nến tuần đóng trên MA40T và MA40T dốc lên, bán khi đóng dưới MA40T; đã trừ phí ước tính 0,35% mỗi vòng. Chỉ mang tính minh họa trên một mã, không đảm bảo tương lai.</div></div>` : '';
 
     const fund = `<div class="panel box"><h3>Cơ bản (tham khảo)</h3><div class="kv">
-        <span>P/E</span><span>${num(fu.pe, 1)}</span><span>P/B</span><span>${num(fu.pb, 2)}</span>
-        <span>ROE</span><span>${pct(fu.roe, 1)}</span><span>Tăng trưởng LNST 4 quý</span><span class="${cls(fu.npg)}">${spct(fu.npg, 0)}</span>
-        <span>EPS 4 quý (đ)</span><span>${num(fu.eps, 0)}</span><span>Tỷ suất cổ tức</span><span>${pct(fu.dy, 1)}</span>
-        <span>Vốn hóa</span><span>${fu.mcap ? num(fu.mcap / 1e9, 0) + ' tỷ' : '–'}</span><span>Beta</span><span>${num(fu.beta, 2)}</span></div></div>`;
+        <span>Ngành</span><span>${esc((row && row.sector) || '–')}</span>
+        <span>Vốn hóa</span><span>${f.mcap ? num(f.mcap / 1e9, 0) + ' tỷ' : '–'}</span>
+        <span>P/E · P/B</span><span>${num(f.pe, 1)} · ${num(f.pb, 2)}</span>
+        <span>ROE · ROA</span><span>${pct(f.roe, 1)} · ${pct(f.roa, 1)}</span>
+        <span>LN ròng 4Q · Doanh thu 4Q</span><span>${spct(f.npg, 0)} · ${spct(f.revg, 0)}</span>
+        <span>Biên gộp · Biên ròng</span><span>${pct(f.gm, 0)} · ${pct(f.nm, 0)}</span>
+        <span>Nợ vay/Vốn chủ · Nợ vay/EBITDA</span><span>${num(f.de, 2)} · ${num(f.debtEbitda, 1)}</span>
+        <span>Tỷ suất cổ tức · EPS 4Q (đ)</span><span>${pct(f.dy, 1)} · ${num(f.eps, 0)}</span>
+        <span>Beta</span><span>${num(f.beta, 2)}</span></div></div>`;
 
     el.innerHTML = `<div class="detail">
       <div class="panel chartbox">
-        <div class="charthead"><div><h2>${esc(code)} <span class="star ${S.watch.includes(code) ? 'on' : ''}" data-star="${esc(code)}">${S.watch.includes(code) ? '★' : '☆'}</span></h2>
+        <div class="charthead"><div><h2>${esc(code)} ${star(code)}</h2>
           <div class="nm">${esc(info ? info.name : '')} ${info ? '· ' + esc(info.floor) : ''}</div></div>
           <div class="seg"><button data-tf="W" class="${S.tf === 'W' ? 'on' : ''}">Tuần</button><button data-tf="D" class="${S.tf === 'D' ? 'on' : ''}">Ngày</button></div></div>
         <div id="chart"></div>
@@ -325,18 +460,15 @@
     const weekly = S.tf === 'W';
     const series = weekly ? hist.weekly : bars;
     candle.setData(series.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close })));
-
     const line = (arr, src, color) => {
       const s = chart.addLineSeries({ color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
       s.setData(src.map((b, i) => ({ time: b.time, value: arr[i] })).filter((d) => d.value != null));
     };
     if (weekly) { line(hist.ma10, series, c.accent); line(hist.ma40, series, c.warn); }
     else { line(hist.ma50d, series, c.accent); line(hist.ma200d, series, c.warn); }
-
     const vol = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: '', lastValueVisible: false, priceLineVisible: false });
     vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     vol.setData(series.map((b, i) => ({ time: b.time, value: b.volume, color: (i > 0 && b.close >= series[i - 1].close ? c.up : c.down) + '66' })));
-
     if (weekly) {
       candle.setMarkers(hist.events.map((e) => e.type === 'up'
         ? { time: e.time, position: 'belowBar', color: c.up, shape: 'arrowUp' }
@@ -347,9 +479,10 @@
   }
 
   /* ---------- Điều hướng & sự kiện ---------- */
+  const TABS = ['fund', 'tech', 'alerts', 'detail', 'guide'];
   function switchTab(name) {
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    ['screen', 'alerts', 'detail', 'guide'].forEach((t) => { $('#tab-' + t).hidden = t !== name; });
+    TABS.forEach((t) => { $('#tab-' + t).hidden = t !== name; });
     if (name === 'alerts') renderAlerts();
   }
 
@@ -357,61 +490,76 @@
     const i = S.watch.indexOf(code);
     if (i >= 0) S.watch.splice(i, 1); else S.watch.push(code);
     store.set('ck_watch', S.watch);
-    renderTable();
+    renderTable('fund'); renderTable('tech');
     if (!$('#tab-alerts').hidden) renderAlerts();
     document.querySelectorAll(`#tab-detail [data-star="${code}"]`).forEach((s) => { s.classList.toggle('on', i < 0); s.textContent = i < 0 ? '★' : '☆'; });
   }
 
-  const PRESETS = {
-    buy: { state: 'UP', dd: 15, val: 5, roe: 12 },
-    early: { state: 'BASE', dd: 20, val: 5 },
-    risk: { state: '', action: 'GIẢM', val: 5, watch: true },
-    clear: {},
-  };
-  function applyPreset(p) {
-    const d = PRESETS[p] || {};
-    $('#f-q').value = ''; $('#f-state').value = d.state || ''; $('#f-action').value = d.action || '';
-    $('#f-score').value = d.score || 0; $('#f-val').value = d.val != null ? d.val : 5;
-    $('#f-roe').value = d.roe != null ? d.roe : ''; $('#f-pe').value = ''; $('#f-dd').value = d.dd != null ? d.dd : '';
-    $('#f-rs').checked = !!d.rs; $('#f-watch').checked = !!d.watch;
-    S.limit = 250; renderTable();
+  function applyPreset(kind, key) {
+    const K = KIND[kind];
+    const presets = kind === 'fund' ? FUND_PRESETS : TECH_PRESETS;
+    setF($(K.box), K.cfg, (presets[key] || {}).v || {});
+    S.limit[kind] = 250;
+    renderTable(kind);
   }
 
-  function renderAll() { renderSummary(); renderTable(); renderAlerts(); }
+  function renderAll() {
+    renderFilterOptions();
+    renderSummary(); renderTable('fund'); renderTable('tech'); renderAlerts(); renderCombo();
+  }
+  // Cập nhật danh sách ngành mà không mất giá trị đang chọn
+  function renderFilterOptions() {
+    const sel = document.querySelector('#ff-box [data-f="sector"]');
+    if (!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = FF[1].opts().map((o) => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');
+    sel.value = S.sectors.includes(cur) ? cur : '';
+  }
 
   document.addEventListener('click', (e) => {
     const t = e.target;
-    const star = t.closest('[data-star]');
-    if (star) { e.stopPropagation(); toggleStar(star.dataset.star); return; }
+    const st = t.closest('[data-star]');
+    if (st) { e.stopPropagation(); toggleStar(st.dataset.star); return; }
     const th = t.closest('th[data-sort]');
     if (th) {
-      const k = th.dataset.sort;
-      S.sort = S.sort.key === k ? { key: k, dir: -S.sort.dir } : { key: k, dir: COLS.find((c) => c.k === k).l ? 1 : -1 };
-      renderTable(); return;
+      const kind = th.dataset.kind, k = th.dataset.sort, cur = S.sort[kind];
+      const col = KIND[kind].cols.find((c) => c.k === k);
+      S.sort[kind] = cur.key === k ? { key: k, dir: -cur.dir } : { key: k, dir: col.l ? 1 : -1 };
+      renderTable(kind); return;
     }
     const tr = t.closest('tr[data-code]');
     if (tr) { showDetail(tr.dataset.code); return; }
     const tab = t.closest('#tabs button');
     if (tab) { switchTab(tab.dataset.tab); return; }
     const pre = t.closest('[data-preset]');
-    if (pre) { applyPreset(pre.dataset.preset); return; }
+    if (pre) { applyPreset(pre.dataset.kind, pre.dataset.preset); return; }
     const tf = t.closest('[data-tf]');
     if (tf) { S.tf = tf.dataset.tf; if (S.detail) showDetail(S.detail); return; }
-    if (t.id === 'btnMore') { S.limit += 250; renderTable(); }
-  });
-  ['#f-q', '#f-state', '#f-action', '#f-score', '#f-val', '#f-roe', '#f-pe', '#f-dd', '#f-rs', '#f-watch'].forEach((id) => {
-    $(id).addEventListener('input', () => { S.limit = 250; renderTable(); });
+    const more = t.closest('[data-more]');
+    if (more) { S.limit[more.dataset.more] += 250; renderTable(more.dataset.more); return; }
+    if (t.id === 'btnToTech') {
+      if (!S.rows.length) return;
+      const rows = filteredRows('fund');
+      S.combo = new Set(rows.map((r) => r.code));
+      renderCombo(); renderTable('tech'); switchTab('tech'); return;
+    }
+    if (t.id === 'btnComboClear') { S.combo = null; renderCombo(); renderTable('tech'); }
   });
   $('#btnScan').addEventListener('click', () => scan(false));
   $('#btnForce').addEventListener('click', () => scan(true));
   $('#universe').addEventListener('change', () => { store.set('ck_universe', $('#universe').value); });
 
-  /* ---------- Khởi động: nạp kết quả quét gần nhất ---------- */
+  /* ---------- Khởi động ---------- */
   (async function init() {
+    renderFilterBox($('#ff-box'), FF); renderFilterBox($('#tf-box'), TF);
+    renderPresets($('#ff-presets'), FUND_PRESETS, 'fund'); renderPresets($('#tf-presets'), TECH_PRESETS, 'tech');
+    for (const kind of ['fund', 'tech']) {
+      $(KIND[kind].box).addEventListener('input', () => { S.limit[kind] = 250; renderTable(kind); });
+    }
     $('#universe').value = store.get('ck_universe', 'vn30');
-    renderTable();
-    const saved = await CK.idbGet('results');
-    if (saved && saved.rows && saved.rows.length) {
+    renderTable('fund'); renderTable('tech');
+    const saved = await CK.idbGet('results2');
+    if (saved && saved.rows && saved.rows.length && saved.rows[0].ind) {
       S.rows = saved.rows; S.index = saved.index; S.idxRoc = saved.idxRoc; S.scannedAt = saved.ts;
       S.changes = saved.changes || []; S.universe = saved.universe;
       S.rows.forEach((r) => { r.action = fixOld(r.action); });
@@ -419,6 +567,7 @@
       S.changes.forEach((c) => { c.from.action = fixOld(c.from.action); c.to.action = fixOld(c.to.action); });
       Object.values(S.snap).forEach((v) => { if (v.cur) v.cur.action = fixOld(v.cur.action); if (v.base) v.base.action = fixOld(v.base.action); });
       if ($('#universe').querySelector(`option[value="${saved.universe}"]`)) $('#universe').value = saved.universe;
+      computeSectorStats();
       renderAll();
     } else {
       renderAlerts();

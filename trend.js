@@ -190,7 +190,21 @@
     const g = adxV == null ? 0 : clamp((adxV - 15) / 20, 0, 1) * a;
     const score = Math.round(20 * a + 20 * b + 10 * c + 15 * d + 15 * e + 10 * f + 10 * g);
 
+    /* ---- Chỉ báo và mẫu hình ---- */
+    const ind = CK.indicators ? CK.indicators(daily) : {};
+    const patterns = [];
+    if (CK.patterns) {
+      const seen = new Set();
+      for (const age of [0, 1]) {
+        for (const p of CK.patterns.detect(w, ma40, n - age)) {
+          if (seen.has(p.type)) continue;
+          seen.add(p.type); patterns.push({ ...p, age });
+        }
+      }
+    }
+
     return {
+      ind, patterns,
       state, action, score, px, lastDate: last.time,
       ma10: ma10[n], ma40: ma40[n], slope, adx: adxV, roc, rs, dd, high52, low52,
       avgVal, volRatio, stop, signals,
