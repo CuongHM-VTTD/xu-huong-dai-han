@@ -81,11 +81,12 @@
   /* ---------- Giá lịch sử (nến ngày, ~4 năm) ---------- */
   const CANDLE_TTL = 4 * 3600 * 1000;
   CK.fetchCandles = async (sym, opt = {}) => {
-    const key = 'c:' + sym;
+    const years = opt.years || 4.2;
+    const key = 'c:' + sym + (opt.years ? ':' + opt.years : '');
     const cached = await CK.idbGet(key);
-    if (!opt.force && cached && Date.now() - cached.ts < CANDLE_TTL) return cached.raw;
+    if (!opt.force && cached && Date.now() - cached.ts < (opt.years ? 12 * 3600 * 1000 : CANDLE_TTL)) return cached.raw;
     const to = Math.floor(Date.now() / 1000) + 86400;
-    const from = to - Math.round(4.2 * 365 * 86400);
+    const from = to - Math.round(years * 365 * 86400);
     const r = await fetchJson(`${API.chart}?symbol=${encodeURIComponent(sym)}&resolution=D&from=${from}&to=${to}`);
     if (!r || r.s !== 'ok' || !r.t || !r.t.length) return cached ? cached.raw : null;
     const raw = { t: r.t, o: r.o, h: r.h, l: r.l, c: r.c, v: r.v };

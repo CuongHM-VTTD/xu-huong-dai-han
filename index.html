@@ -31,6 +31,7 @@
 <div id="progress" class="progress" hidden><div class="bar"></div><span></span></div>
 
 <main>
+  <div class="notice">Công cụ sàng lọc tham khảo, <b>không phải khuyến nghị đầu tư</b>. Kiểm chứng trên toàn HOSE (2014–nay) cho thấy quy tắc theo xu hướng giúp giảm sụt giảm vốn nhưng <b>chưa có lợi thế lợi nhuận ổn định</b>. Xem tab "Phương pháp".</div>
   <section id="summary" class="cards"></section>
 
   <nav class="tabs" id="tabs">
@@ -57,10 +58,11 @@
           <select id="f-action">
             <option value="">Tất cả</option>
             <option>MUA</option><option>MUA THĂM DÒ</option><option>NẮM GIỮ</option>
-            <option>THEO DÕI</option><option>GIẢM</option><option>TRÁNH</option>
+            <option>THEO DÕI</option><option>GIẢM</option><option>CHƯA MUA</option>
           </select>
         </label>
-        <label class="f">Điểm xu hướng ≥<input type="number" id="f-score" value="0" min="0" max="100"></label>
+        <label class="f">Cách đỉnh 52 tuần ≤ (%)<input type="number" id="f-dd" placeholder="bỏ trống" min="0" step="1"></label>
+        <label class="f">Điểm mô tả ≥<input type="number" id="f-score" value="0" min="0" max="100"></label>
         <label class="f">GTGD TB 20 phiên ≥ (tỷ)<input type="number" id="f-val" value="5" min="0" step="1"></label>
         <label class="f">ROE ≥ (%)<input type="number" id="f-roe" placeholder="bỏ trống" step="1"></label>
         <label class="f">P/E ≤<input type="number" id="f-pe" placeholder="bỏ trống" step="1"></label>
@@ -90,16 +92,35 @@
         <tr><td class="l"><span class="b b-up">Xu hướng tăng</span></td><td class="l">Giá &gt; MA40T và MA40T dốc lên (&gt; +1%)</td><td class="l">Nên ưu tiên tìm điểm mua / nắm giữ</td></tr>
         <tr><td class="l"><span class="b b-info">Tích lũy / đảo chiều</span></td><td class="l">Giá &gt; MA40T nhưng MA40T đi ngang hoặc dốc xuống</td><td class="l">Mới vượt lên, cần xác nhận thêm</td></tr>
         <tr><td class="l"><span class="b b-warn">Suy yếu</span></td><td class="l">Giá &lt; MA40T nhưng MA40T chưa dốc xuống</td><td class="l">Xu hướng tăng có dấu hiệu gãy, giảm tỷ trọng</td></tr>
-        <tr><td class="l"><span class="b b-down">Xu hướng giảm</span></td><td class="l">Giá &lt; MA40T và MA40T dốc xuống (&lt; −1%)</td><td class="l">Tránh, chưa bắt đáy</td></tr>
+        <tr><td class="l"><span class="b b-down">Xu hướng giảm</span></td><td class="l">Giá &lt; MA40T và MA40T dốc xuống (&lt; −1%)</td><td class="l">Chưa có tín hiệu mua. Kiểm chứng không cho thấy việc tránh hay bắt đáy nhóm này có lợi</td></tr>
       </table>
-      <h2>Điểm xu hướng (0–100)</h2>
-      <p>Gộp bảy thành phần: giá so với MA40T (20), độ dốc MA40T (20), MA10T trên MA40T (10), động lượng 12 tháng (15), sức mạnh tương đối so với VN-Index (15), khoảng cách tới đỉnh 52 tuần (10) và độ mạnh xu hướng ADX tuần (10). Điểm cao nghĩa là xu hướng tăng rõ, khỏe và dẫn dắt thị trường.</p>
+      <h2>Điểm mô tả xu hướng (0–100)</h2>
+      <p>Gộp bảy thành phần: giá so với MA40T (20), độ dốc MA40T (20), MA10T trên MA40T (10), động lượng 12 tháng (15), sức mạnh tương đối so với VN-Index (15), khoảng cách tới đỉnh 52 tuần (10) và ADX tuần (10). Điểm chỉ <b>mô tả</b> mức độ rõ của xu hướng hiện tại, <b>không dự báo</b> lợi nhuận. Kiểm chứng cho thấy điểm này không xếp hạng đáng tin các mã (xem bên dưới).</p>
       <h2>Tín hiệu</h2>
       <ul>
         <li><b>Bứt phá</b>: đóng cửa vượt đỉnh đóng cửa 52 tuần, khối lượng &gt; 1,3 lần trung bình 20 phiên (trong 10 phiên gần nhất).</li>
         <li><b>Vượt MA40T</b>: nến tuần đóng cửa cắt lên MA40T trong 8 tuần gần nhất.</li>
         <li><b>Điều chỉnh về MA10T</b>: cổ phiếu đang tăng, lùi 3–15% từ đỉnh và về sát MA10T, là vùng mua theo xu hướng.</li>
         <li><b>Mức cắt lỗ động</b>: đỉnh đóng cửa 26 tuần trừ 3 lần ATR tuần. Giá thủng mức này thì hành động chuyển thành <b>GIẢM</b>.</li>
+      </ul>
+      <h2>Kết quả kiểm chứng (401 mã HOSE, 2/2014 đến 12/2026)</h2>
+      <p>Chia hai giai đoạn: huấn luyện 2014–2021 và kiểm tra ngoài mẫu 2022–nay (có đợt sập 2022). Mô phỏng danh mục chia đều, mua bán theo giá mở cửa tuần kế tiếp, phí 0,6% mỗi vòng, chỉ xét mã có giao dịch trung bình từ 5 tỷ đồng/phiên.</p>
+      <table>
+        <tr><th class="l">Chỉ tiêu</th><th>Huấn luyện</th><th>Kiểm tra</th></tr>
+        <tr><td class="l">Quy tắc theo xu hướng: lãi hằng năm</td><td>+18,7%</td><td>−9,8%</td></tr>
+        <tr><td class="l">Trung bình đều các mã thanh khoản: lãi hằng năm</td><td>+12,0%</td><td>−8,2%</td></tr>
+        <tr><td class="l">Quy tắc: sụt giảm tối đa</td><td>40%</td><td>44%</td></tr>
+        <tr><td class="l">Trung bình đều các mã: sụt giảm tối đa</td><td>49%</td><td>57%</td></tr>
+        <tr><td class="l">Tương quan hạng giữa điểm và lợi nhuận 26 tuần sau</td><td>+5,9%</td><td>−3,0%</td></tr>
+        <tr><td class="l">Tương quan hạng: khoảng cách tới đỉnh 52 tuần</td><td>+10,7%</td><td>+7,2%</td></tr>
+        <tr><td class="l">Tương quan hạng: động lượng 12 tháng</td><td>+4,8%</td><td>−8,2%</td></tr>
+      </table>
+      <ul>
+        <li>Quy tắc có lợi thế ở giai đoạn huấn luyện nhưng <b>không giữ được</b> khi kiểm tra. Chỉ 26% trong 288 cấu hình thử có Sharpe kiểm tra tốt hơn thị trường, và cấu hình tốt nhất ở huấn luyện vẫn lỗ ở kiểm tra.</li>
+        <li>Điểm mô tả và động lượng <b>đổi dấu</b> giữa hai giai đoạn nên không dùng để xếp hạng. Chỉ khoảng cách tới đỉnh 52 tuần giữ dấu dương ở cả hai giai đoạn (trong khoảng 66–70% số tuần), vì vậy bảng mặc định sắp xếp theo yếu tố này.</li>
+        <li>Quy tắc <b>giảm sụt giảm vốn</b> so với thị trường (cả 288 cấu hình đều có sụt giảm tối đa thấp hơn), nhưng chỉ bảo vệ một phần: năm 2022 lỗ khoảng 41% so với 50% của thị trường.</li>
+        <li>Trạng thái "Suy yếu" thua thị trường ở cả hai giai đoạn (2,0 và 3,7 điểm phần trăm sau 26 tuần), nên nhãn GIẢM có cơ sở hơn nhãn nào khác.</li>
+        <li><b>Giới hạn:</b> danh sách chỉ gồm mã đang niêm yết nên thiếu mã đã hủy niêm yết (thiên lệch người sống sót, làm kết quả đẹp hơn thực tế). Mô phỏng chưa tính thanh khoản và trượt giá khi vào lệnh thật, chỉ có khoảng 13 năm dữ liệu, và giá từ API công khai chưa đối chiếu với nguồn chính thức.</li>
       </ul>
       <h2>Cảnh báo</h2>
       <p>Mỗi lần quét, app so sánh với phiên trước và liệt kê mã đổi trạng thái hoặc hành động, cùng các tín hiệu mới trong 7 ngày. Danh mục theo dõi (dấu ★) luôn được xếp lên đầu. App chưa tự đẩy thông báo ra ngoài: bạn mở app và bấm "Quét thị trường" mỗi cuối phiên hoặc cuối tuần.</p>

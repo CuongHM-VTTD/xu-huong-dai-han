@@ -175,7 +175,7 @@
 
     /* ---- Hành động gợi ý ---- */
     let action;
-    if (state === 'DOWN') action = 'TRÁNH';
+    if (state === 'DOWN') action = 'CHƯA MUA';
     else if (state === 'TOP' || brokeStop) action = 'GIẢM';
     else if (state === 'UP') action = breakout || pullback ? 'MUA' : 'NẮM GIỮ';
     else action = breakout || crossUp ? 'MUA THĂM DÒ' : 'THEO DÕI';
@@ -234,4 +234,7 @@
   };
 
   CK.sma = sma;
+  CK.atr = atr;
+  CK.adx = adx;
+  CK.toWeekly = toWeekly;
 })();

@@ -12,7 +12,7 @@
   const S = {
     rows: [], index: null, idxRoc: null, scannedAt: null, universe: 'vn30',
     watch: store.get('ck_watch', []), snap: store.get('ck_snap', {}), changes: [],
-    sort: { key: 'score', dir: -1 }, limit: 250, chart: null, tf: 'W', detail: null, listing: null,
+    sort: { key: 'dd', dir: 1 }, limit: 250, chart: null, tf: 'W', detail: null, listing: null,
   };
 
   const STATE = {
@@ -20,8 +20,10 @@
     TOP: { t: 'Suy yếu', c: 'b-warn' }, DOWN: { t: 'Xu hướng giảm', c: 'b-down' },
   };
   const ACTION = {
-    'MUA': 'b-up', 'MUA THĂM DÒ': 'b-up', 'NẮM GIỮ': 'b-info', 'THEO DÕI': 'b-gray', 'GIẢM': 'b-warn', 'TRÁNH': 'b-down',
+    'MUA': 'b-up', 'MUA THĂM DÒ': 'b-up', 'NẮM GIỮ': 'b-info', 'THEO DÕI': 'b-gray', 'GIẢM': 'b-warn', 'CHƯA MUA': 'b-down',
   };
+  const ACTIONS = ['MUA', 'MUA THĂM DÒ', 'NẮM GIỮ', 'THEO DÕI', 'GIẢM', 'CHƯA MUA'];
+  const fixOld = (a) => (a === 'TRÁNH' ? 'CHƯA MUA' : a); // tương thích kết quả lưu từ bản cũ
 
   /* ---------- Định dạng ---------- */
   const pct = (x, d = 1) => (x == null || isNaN(x) ? '–' : (x * 100).toFixed(d) + '%');
@@ -115,7 +117,7 @@
     const cnt = (f) => S.rows.filter(f).length;
     const up = cnt((r) => r.state === 'UP'), above = cnt((r) => r.px > r.ma40);
     const buy = cnt((r) => r.action === 'MUA' || r.action === 'MUA THĂM DÒ');
-    const reduce = cnt((r) => r.action === 'GIẢM' || r.action === 'TRÁNH');
+    const reduce = cnt((r) => r.action === 'GIẢM' || r.action === 'CHƯA MUA');
     const ix = S.index;
     const regime = ix && ix.state
       ? `<div class="v">${badgeState(ix.state)}</div><div class="s">VN-Index ${num(ix.px, 0)} · ${spct(ix.distMa40)} so với MA40T · điểm ${ix.score}</div>`
@@ -124,7 +126,7 @@
       <div class="card"><div class="k">Bối cảnh thị trường</div>${regime}</div>
       <div class="card"><div class="k">Độ rộng: giá trên MA40 tuần</div><div class="v">${pct(above / n, 0)}</div><div class="s">${above}/${n} mã · ${pct(up / n, 0)} đang trong xu hướng tăng</div></div>
       <div class="card"><div class="k">Mã có tín hiệu mua</div><div class="v pos">${buy}</div><div class="s">MUA và MUA THĂM DÒ</div></div>
-      <div class="card"><div class="k">Mã nên giảm / tránh</div><div class="v neg">${reduce}</div><div class="s">GIẢM và TRÁNH</div></div>
+      <div class="card"><div class="k">Mã GIẢM / chưa mua</div><div class="v neg">${reduce}</div><div class="s">GIẢM và CHƯA MUA</div></div>
       <div class="card"><div class="k">Cập nhật</div><div class="v" style="font-size:16px">${new Date(S.scannedAt).toLocaleString('vi-VN')}</div><div class="s">Phiên dữ liệu mới nhất ${dstr(Math.max(...S.rows.map((r) => r.lastDate)))}</div></div>`;
   }
 
@@ -133,8 +135,8 @@
     { k: 'code', t: 'Mã', l: 1, v: (r) => r.code, h: (r) => `<span class="star ${S.watch.includes(r.code) ? 'on' : ''}" data-star="${r.code}" title="Thêm/bớt danh mục theo dõi">${S.watch.includes(r.code) ? '★' : '☆'}</span> ${esc(r.code)}<small>${esc(r.floor)}</small>`, c: 'code l' },
     { k: 'px', t: 'Giá (nghìn đ)', v: (r) => r.px, h: (r) => num(r.px, 2) },
     { k: 'state', t: 'Xu hướng', l: 1, v: (r) => ['UP', 'BASE', 'TOP', 'DOWN'].indexOf(r.state), h: (r) => badgeState(r.state), c: 'l' },
-    { k: 'score', t: 'Điểm', v: (r) => r.score, h: (r) => `<span class="scorebar"><i style="width:${r.score}%"></i></span>${r.score}` },
-    { k: 'action', t: 'Hành động', l: 1, v: (r) => ['MUA', 'MUA THĂM DÒ', 'NẮM GIỮ', 'THEO DÕI', 'GIẢM', 'TRÁNH'].indexOf(r.action), h: (r) => badgeAction(r.action), c: 'l' },
+    { k: 'score', t: 'Điểm (mô tả)', v: (r) => r.score, h: (r) => `<span class="scorebar"><i style="width:${r.score}%"></i></span>${r.score}` },
+    { k: 'action', t: 'Hành động', l: 1, v: (r) => ACTIONS.indexOf(r.action), h: (r) => badgeAction(r.action), c: 'l' },
     { k: 'distMa40', t: 'So MA40T', v: (r) => r.distMa40, h: (r) => `<span class="${cls(r.distMa40)}">${spct(r.distMa40)}</span>` },
     { k: 'slope', t: 'Dốc MA40T', v: (r) => r.slope, h: (r) => `<span class="${cls(r.slope)}">${spct(r.slope)}</span>` },
     { k: 'roc', t: '12 tháng', v: (r) => r.roc, h: (r) => `<span class="${cls(r.roc)}">${spct(r.roc, 0)}</span>` },
@@ -151,7 +153,7 @@
     const n = (id) => { const v = $(id).value; return v === '' ? null : Number(v); };
     return {
       q: $('#f-q').value.trim().toUpperCase(), state: $('#f-state').value, action: $('#f-action').value,
-      score: n('#f-score') || 0, val: n('#f-val') || 0, roe: n('#f-roe'), pe: n('#f-pe'),
+      score: n('#f-score') || 0, val: n('#f-val') || 0, roe: n('#f-roe'), pe: n('#f-pe'), dd: n('#f-dd'),
       rs: $('#f-rs').checked, watch: $('#f-watch').checked,
     };
   }
@@ -166,6 +168,7 @@
       if (r.score < f.score) return false;
       if (r.avgVal < f.val) return false;
       if (f.rs && !(r.rs > 0)) return false;
+      if (f.dd != null && !(r.dd * 100 <= f.dd)) return false;
       if (f.watch && !S.watch.includes(r.code)) return false;
       if (f.roe != null && !(fu.roe * 100 >= f.roe)) return false;
       if (f.pe != null && !(fu.pe > 0 && fu.pe <= f.pe)) return false;
@@ -253,7 +256,7 @@
     const side = !res.state ? `<div class="panel box"><h3>Không đủ dữ liệu</h3><p>Mã này có dưới 1 năm dữ liệu giao dịch hoặc đã ngừng giao dịch, nên chưa phân loại xu hướng dài hạn.</p></div>` : `
       <div class="panel box"><h3>Nhận định</h3>
         <div>${badgeState(res.state)} ${badgeAction(res.action)}</div>
-        <div class="kv" style="margin-top:10px"><span>Điểm xu hướng</span><span>${res.score}/100</span><span>Giá hiện tại</span><span>${num(res.px, 2)}</span>
+        <div class="kv" style="margin-top:10px"><span>Điểm mô tả xu hướng</span><span>${res.score}/100</span><span>Giá hiện tại</span><span>${num(res.px, 2)}</span>
         <span>MA10 tuần / MA40 tuần</span><span>${num(res.ma10, 2)} / ${num(res.ma40, 2)}</span>
         <span>Cắt lỗ động gợi ý</span><span>${res.stop != null ? num(res.stop, 2) + ' (' + spct(res.stop / res.px - 1) + ')' : '–'}</span>
         <span>Đỉnh / đáy 52 tuần</span><span>${num(res.high52, 2)} / ${num(res.low52, 2)}</span></div>
@@ -360,8 +363,8 @@
   }
 
   const PRESETS = {
-    buy: { state: 'UP', score: 60, val: 5, roe: 12, rs: true },
-    early: { state: 'BASE', score: 40, val: 5, rs: true },
+    buy: { state: 'UP', dd: 15, val: 5, roe: 12 },
+    early: { state: 'BASE', dd: 20, val: 5 },
     risk: { state: '', action: 'GIẢM', val: 5, watch: true },
     clear: {},
   };
@@ -369,7 +372,7 @@
     const d = PRESETS[p] || {};
     $('#f-q').value = ''; $('#f-state').value = d.state || ''; $('#f-action').value = d.action || '';
     $('#f-score').value = d.score || 0; $('#f-val').value = d.val != null ? d.val : 5;
-    $('#f-roe').value = d.roe != null ? d.roe : ''; $('#f-pe').value = '';
+    $('#f-roe').value = d.roe != null ? d.roe : ''; $('#f-pe').value = ''; $('#f-dd').value = d.dd != null ? d.dd : '';
     $('#f-rs').checked = !!d.rs; $('#f-watch').checked = !!d.watch;
     S.limit = 250; renderTable();
   }
@@ -396,7 +399,7 @@
     if (tf) { S.tf = tf.dataset.tf; if (S.detail) showDetail(S.detail); return; }
     if (t.id === 'btnMore') { S.limit += 250; renderTable(); }
   });
-  ['#f-q', '#f-state', '#f-action', '#f-score', '#f-val', '#f-roe', '#f-pe', '#f-rs', '#f-watch'].forEach((id) => {
+  ['#f-q', '#f-state', '#f-action', '#f-score', '#f-val', '#f-roe', '#f-pe', '#f-dd', '#f-rs', '#f-watch'].forEach((id) => {
     $(id).addEventListener('input', () => { S.limit = 250; renderTable(); });
   });
   $('#btnScan').addEventListener('click', () => scan(false));
@@ -411,6 +414,10 @@
     if (saved && saved.rows && saved.rows.length) {
       S.rows = saved.rows; S.index = saved.index; S.idxRoc = saved.idxRoc; S.scannedAt = saved.ts;
       S.changes = saved.changes || []; S.universe = saved.universe;
+      S.rows.forEach((r) => { r.action = fixOld(r.action); });
+      if (S.index) S.index.action = fixOld(S.index.action);
+      S.changes.forEach((c) => { c.from.action = fixOld(c.from.action); c.to.action = fixOld(c.to.action); });
+      Object.values(S.snap).forEach((v) => { if (v.cur) v.cur.action = fixOld(v.cur.action); if (v.base) v.base.action = fixOld(v.base.action); });
       if ($('#universe').querySelector(`option[value="${saved.universe}"]`)) $('#universe').value = saved.universe;
       renderAll();
     } else {
