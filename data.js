@@ -97,12 +97,12 @@
 
   /* ---------- Danh sách mã niêm yết ---------- */
   CK.fetchListing = async (opt = {}) => {
-    const cached = await CK.idbGet('listing');
+    const cached = await CK.idbGet('listing2');
     if (!opt.force && cached && Date.now() - cached.ts < 24 * 3600 * 1000) return cached.list;
-    const r = await fetchJson(`${API.list}?q=type:STOCK~status:listed~floor:HOSE,HNX,UPCOM&size=3000&fields=code,floor,companyName`);
+    const r = await fetchJson(`${API.list}?q=type:STOCK~status:listed~floor:HOSE,HNX,UPCOM&size=3000&fields=code,floor,companyName,companyNameEng`);
     const list = ((r && r.data) || []).filter((x) => /^[A-Z0-9]{3,4}$/.test(x.code))
-      .map((x) => ({ code: x.code, floor: x.floor, name: x.companyName }));
-    if (list.length) CK.idbSet('listing', { ts: Date.now(), list });
+      .map((x) => ({ code: x.code, floor: x.floor, name: x.companyName, nameEn: x.companyNameEng }));
+    if (list.length) CK.idbSet('listing2', { ts: Date.now(), list });
     return list.length ? list : (cached ? cached.list : []);
   };
 
@@ -135,15 +135,22 @@
   };
 
   /* ---------- Phân ngành (ICB cấp 2, 19 nhóm) ---------- */
+  // Trả về { mã: tên ngành tiếng Việt }; CK.sectorEn đổi tên tiếng Việt sang tiếng Anh
+  CK.sectorEn = { 'Khác': 'Other' };
   CK.fetchSectors = async () => {
-    const cached = await CK.idbGet('sectors');
-    if (cached && Date.now() - cached.ts < 7 * 24 * 3600 * 1000) return cached.map;
-    const r = await fetchJson(`${API.industry}?q=industryLevel:2&size=100&fields=industryCode,vietnameseName,codeList`);
-    const map = {};
+    const use = (c) => { Object.assign(CK.sectorEn, c.en || {}); return c.map; };
+    const cached = await CK.idbGet('sectors2');
+    if (cached && Date.now() - cached.ts < 7 * 24 * 3600 * 1000) return use(cached);
+    const r = await fetchJson(`${API.industry}?q=industryLevel:2&size=100&fields=industryCode,vietnameseName,englishName,codeList`);
+    const map = {}, en = {};
     for (const d of (r && r.data) || []) {
+      let name = String(d.englishName || '').trim();
+      if (name && name === name.toUpperCase()) name = name.charAt(0) + name.slice(1).toLowerCase();
+      en[d.vietnameseName] = name || d.vietnameseName;
       for (const c of String(d.codeList || '').split(',')) { const code = c.trim(); if (code) map[code] = d.vietnameseName; }
     }
-    if (Object.keys(map).length) CK.idbSet('sectors', { ts: Date.now(), map });
-    return Object.keys(map).length ? map : (cached ? cached.map : {});
+    if (!Object.keys(map).length) return cached ? use(cached) : {};
+    CK.idbSet('sectors2', { ts: Date.now(), map, en });
+    return use({ map, en });
   };
 })();

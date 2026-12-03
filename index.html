@@ -4,42 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Investing CuongHM</title>
-<link rel="stylesheet" href="style.css?v=20261207">
+<script>/* đặt nền trước khi vẽ trang */
+try { var th = localStorage.getItem("ck_theme"); if (th !== "light" && th !== "dark") th = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; document.documentElement.dataset.theme = th; } catch (e) {}
+</script>
+<link rel="stylesheet" href="style.css?v=20261210">
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 </head>
 <body>
 <header class="top">
   <div class="brand">
     <h1>Investing CuongHM</h1>
-    <span>Chứng khoán Việt Nam · lọc cơ bản và kỹ thuật · đầu tư trên 1 năm</span>
+    <span data-en="Vietnam stocks · fundamental and technical screening · 1-year+ investing">Chứng khoán Việt Nam · lọc cơ bản và kỹ thuật · đầu tư trên 1 năm</span>
   </div>
   <div class="controls">
-    <label>Phạm vi
+    <div class="switches">
+      <div class="seg" role="group" aria-label="Language"><button data-lang="vi" title="Tiếng Việt">VI</button><button data-lang="en" title="English">EN</button></div>
+      <div class="seg" role="group" aria-label="Theme"><button data-theme-set="light" data-en="☀ Light">☀ Sáng</button><button data-theme-set="dark" data-en="☾ Dark">☾ Tối</button></div>
+    </div>
+    <label><span data-en="Universe">Phạm vi</span>
       <select id="universe">
         <option value="vn30">VN30</option>
-        <option value="watch">Danh mục theo dõi</option>
-        <option value="HOSE">Toàn sàn HOSE</option>
-        <option value="HNX">Toàn sàn HNX</option>
-        <option value="UPCOM">Toàn sàn UPCoM</option>
-        <option value="all">Tất cả ba sàn (chậm)</option>
+        <option value="watch" data-en="Watchlist">Danh mục theo dõi</option>
+        <option value="HOSE" data-en="All HOSE">Toàn sàn HOSE</option>
+        <option value="HNX" data-en="All HNX">Toàn sàn HNX</option>
+        <option value="UPCOM" data-en="All UPCoM">Toàn sàn UPCoM</option>
+        <option value="all" data-en="All three exchanges (slow)">Tất cả ba sàn (chậm)</option>
       </select>
     </label>
-    <button id="btnScan" class="primary">Quét thị trường</button>
-    <button id="btnForce" title="Bỏ qua bộ nhớ đệm, tải lại toàn bộ giá">Tải lại dữ liệu</button>
+    <button id="btnScan" class="primary" data-en="Scan market">Quét thị trường</button>
+    <button id="btnForce" title="Bỏ qua bộ nhớ đệm, tải lại toàn bộ giá" data-en="Reload data" data-en-title="Ignore the cache and reload all prices">Tải lại dữ liệu</button>
   </div>
 </header>
 <div id="progress" class="progress" hidden><div class="bar"></div><span></span></div>
 
 <main>
-  <div class="notice">Công cụ sàng lọc tham khảo, <b>không phải khuyến nghị đầu tư</b>. Kiểm chứng trên toàn HOSE (2014–nay) cho thấy các quy tắc và mẫu hình kỹ thuật <b>chưa có lợi thế lợi nhuận ổn định</b>; bộ lọc cơ bản chưa được kiểm chứng. Xem tab "Phương pháp".</div>
+  <div class="notice" data-en="A screening aid for reference only, <b>not investment advice</b>. Backtests on all HOSE stocks (2014–now) show the technical rules and patterns have <b>no stable return edge</b>; the fundamental screener has not been backtested. See the Methodology tab.">Công cụ sàng lọc tham khảo, <b>không phải khuyến nghị đầu tư</b>. Kiểm chứng trên toàn HOSE (2014–nay) cho thấy các quy tắc và mẫu hình kỹ thuật <b>chưa có lợi thế lợi nhuận ổn định</b>; bộ lọc cơ bản chưa được kiểm chứng. Xem tab "Phương pháp".</div>
   <section id="summary" class="cards"></section>
 
   <nav class="tabs" id="tabs">
-    <button data-tab="fund" class="on">Lọc cơ bản</button>
-    <button data-tab="tech">Lọc kỹ thuật</button>
-    <button data-tab="alerts">Cảnh báo<span id="alertBadge" class="badge-n" hidden></span></button>
-    <button data-tab="detail">Chi tiết mã</button>
-    <button data-tab="guide">Phương pháp</button>
+    <button data-tab="fund" class="on" data-en="Fundamental">Lọc cơ bản</button>
+    <button data-tab="tech" data-en="Technical">Lọc kỹ thuật</button>
+    <button data-tab="alerts"><span data-en="Alerts">Cảnh báo</span><span id="alertBadge" class="badge-n" hidden></span></button>
+    <button data-tab="detail" data-en="Stock detail">Chi tiết mã</button>
+    <button data-tab="guide" data-en="Methodology">Phương pháp</button>
   </nav>
 
   <section id="tab-fund">
@@ -48,7 +55,7 @@
       <div class="presets" id="ff-presets"></div>
       <div class="count" id="ff-count"></div>
       <div class="tablewrap" id="ff-table"></div>
-      <div class="actionbar"><button id="btnToTech" class="primary">Lọc kỹ thuật trong các mã này →</button></div>
+      <div class="actionbar"><button id="btnToTech" class="primary" data-en="Run technical screen on these →">Lọc kỹ thuật trong các mã này →</button></div>
     </div>
   </section>
 
@@ -67,7 +74,7 @@
   <section id="tab-detail" hidden></section>
 
   <section id="tab-guide" hidden>
-    <div class="panel doc">
+    <div class="panel doc" data-doc="vi">
       <h2>Lọc cơ bản</h2>
       <p>Dữ liệu lấy từ API công khai của VNDirect và chỉ có <b>số liệu mới nhất</b>, không có lịch sử. Vì vậy tôi <b>không kiểm chứng ngược</b> được bộ lọc cơ bản như đã làm với kỹ thuật. Các chỉ số: vốn hóa, P/E, P/B, ROE, ROA, tăng trưởng lợi nhuận ròng và doanh thu 4 quý, biên lợi nhuận gộp và ròng, nợ vay/vốn chủ, nợ vay/EBITDA, thanh toán hiện tại, dòng tiền kinh doanh/doanh thu, tỷ suất cổ tức. Phân ngành theo 19 nhóm ICB cấp 2. Nên so P/E trong cùng ngành; tùy chọn "P/E thấp hơn trung vị ngành" so với trung vị của các mã đã quét cùng ngành.</p>
 
@@ -143,13 +150,85 @@
       <p>Danh sách chỉ gồm mã đang niêm yết nên thiếu mã đã hủy niêm yết (thiên lệch người sống sót, làm kết quả đẹp hơn thực tế). Mô phỏng chưa tính thanh khoản và trượt giá khi vào lệnh thật, chỉ có khoảng 13 năm dữ liệu, và giá từ API công khai chưa đối chiếu với nguồn chính thức. Dữ liệu có thể chậm hoặc sai sót, hãy đối chiếu với công ty chứng khoán của bạn trước khi giao dịch.</p>
       <div class="warnbox"><b>Lưu ý quan trọng:</b> đây là công cụ hỗ trợ phân tích, không phải khuyến nghị đầu tư. Tín hiệu theo xu hướng chậm hơn đỉnh/đáy thực và có thể sai trong thị trường đi ngang. Kết quả kiểm chứng không đảm bảo tương lai. Hãy tự chịu trách nhiệm với quyết định và phân bổ vốn của mình.</div>
     </div>
+    <div class="panel doc" data-doc="en" hidden>
+      <h2>Fundamental screen</h2>
+      <p>Data comes from VNDirect's public API and holds <b>latest values only</b>, no history, so the fundamental screen <b>cannot be backtested</b>. Metrics: market cap, P/E, P/B, ROE, ROA, 4-quarter net profit and revenue growth, gross and net margin, debt/equity, debt/EBITDA, current ratio, operating cash flow/revenue, dividend yield. Sectors are the 19 ICB level-2 groups. Compare P/E within a sector; "P/E below sector median" uses the median of scanned stocks in that sector.</p>
+      <h2>Trend classification</h2>
+      <p>Analysis uses <b>weekly candles</b> built from daily data. The main reference is the <b>40-week MA</b> (about the 200-day MA) and its slope over the last 10 weeks.</p>
+      <table>
+        <tr><th class="l">State</th><th class="l">Condition</th><th class="l">Meaning</th></tr>
+        <tr><td class="l"><span class="b b-up">Uptrend</span></td><td class="l">Price &gt; 40W MA and the MA rising (&gt; +1%)</td><td class="l">Favour entries / holding</td></tr>
+        <tr><td class="l"><span class="b b-info">Basing / reversal</span></td><td class="l">Price &gt; 40W MA but the MA flat or falling</td><td class="l">Just crossed above; wait for confirmation</td></tr>
+        <tr><td class="l"><span class="b b-warn">Weakening</span></td><td class="l">Price &lt; 40W MA but the MA not yet falling</td><td class="l">Uptrend may be breaking; reduce exposure</td></tr>
+        <tr><td class="l"><span class="b b-down">Downtrend</span></td><td class="l">Price &lt; 40W MA and the MA falling (&lt; −1%)</td><td class="l">No buy signal. Backtests show no benefit from either avoiding or bottom-fishing this group</td></tr>
+      </table>
+      <h2>Descriptive trend score (0–100)</h2>
+      <p>Seven parts: price vs 40W MA (20), 40W MA slope (20), 10W above 40W MA (10), 12-month momentum (15), strength vs VN-Index (15), distance to 52-week high (10) and weekly ADX (10). The score only <b>describes</b> how clear the current trend is; it <b>does not predict</b> returns.</p>
+      <h2>Indicators and patterns</h2>
+      <p>Daily indicators: RSI(14), MACD(12,26,9), MA50/MA200 (golden/death cross within 20 sessions), 5-session volume vs 50-session average. Patterns are detected by numeric rules on weekly candles, with weekly volume vs the prior 10-week average:</p>
+      <ul>
+        <li><b>Base breakout:</b> 8–30 weeks sideways, base depth ≤ 30%, weekly close above the base's highest close, price above 40W MA. Volume confirmation: ≥ 1.5×.</li>
+        <li><b>Volatility contraction (VCP):</b> three consecutive 5-week swings with shrinking range (each ≤ 80% of the previous, last ≤ 12%), drying volume, price above 40W MA. "Forming" or "breakout" (≥ 1.4×).</li>
+        <li><b>Double bottom:</b> two lows 4–16 weeks apart within 4%, after a ≥ 20% decline, lower volume on the second, weekly close above the middle peak. Confirmation ≥ 1.3×.</li>
+        <li><b>Flag:</b> after a ≥ 30% run in about 8 weeks, a 1–5 week pause with range ≤ 15% and contracting volume, then a close above the flag. Confirmation ≥ 1.3×.</li>
+        <li><b>Breakdown (warning):</b> was near the 52-week high, weekly drop ≥ 5% breaking the 12-week low. Confirmation ≥ 1.5×.</li>
+      </ul>
+      <p>The current week has not closed, so its volume is understated; patterns from last week are still shown.</p>
+      <h2>Trend backtest (401 HOSE stocks, Feb 2014 – Dec 2026)</h2>
+      <p>Two periods: training 2014–2021 and out-of-sample test 2022–now (includes the 2022 crash). Equal-weight portfolio, trades at next week's open, 0.6% round-trip cost, only stocks with average traded value of at least VND 5bn per session.</p>
+      <table>
+        <tr><th class="l">Measure</th><th>Training</th><th>Test</th></tr>
+        <tr><td class="l">Trend rule: annual return</td><td>+18.7%</td><td>−9.8%</td></tr>
+        <tr><td class="l">Equal-weight liquid stocks: annual return</td><td>+12.0%</td><td>−8.2%</td></tr>
+        <tr><td class="l">Rule: maximum drawdown</td><td>40%</td><td>44%</td></tr>
+        <tr><td class="l">Equal-weight stocks: maximum drawdown</td><td>49%</td><td>57%</td></tr>
+        <tr><td class="l">Rank correlation: score vs 26-week forward return</td><td>+5.9%</td><td>−3.0%</td></tr>
+        <tr><td class="l">Rank correlation: nearness to 52-week high</td><td>+10.7%</td><td>+7.2%</td></tr>
+        <tr><td class="l">Rank correlation: 12-month momentum</td><td>+4.8%</td><td>−8.2%</td></tr>
+      </table>
+      <ul>
+        <li>The rule had an edge in training that <b>did not hold</b> in testing. Only 26% of 288 tested settings beat the market's test Sharpe.</li>
+        <li>The score and momentum <b>flip sign</b> between periods, so do not use them for ranking. Only nearness to the 52-week high stayed positive in both, which is why the technical table sorts by it.</li>
+        <li>The rule <b>reduces drawdown</b> (all 288 settings had lower maximum drawdown), but only partly: in 2022 it lost about 41% against the market's 50%.</li>
+        <li>The "Weakening" state lagged the market in both periods (by 2.0 and 3.7 points after 26 weeks).</li>
+      </ul>
+      <h2>Pattern backtest</h2>
+      <p>Return in the 26 weeks after a signal (bought at next week's open) <b>minus the market average</b>, in percentage points; at least 8 weeks between signals of the same type per stock. Signal count in brackets.</p>
+      <table>
+        <tr><th class="l">Pattern</th><th class="l">Volume confirmed</th><th>Training</th><th>Test</th></tr>
+        <tr><td class="l" rowspan="2">Base breakout</td><td class="l">Yes (≥ 1.5×)</td><td>+3.1% (1108)</td><td>+0.2% (1151)</td></tr>
+        <tr><td class="l">No</td><td>+3.7% (1130)</td><td>+1.5% (1162)</td></tr>
+        <tr><td class="l">VCP, forming</td><td class="l">—</td><td>+1.8% (107)</td><td>+0.3% (166)</td></tr>
+        <tr><td class="l" rowspan="2">VCP breakout</td><td class="l">Yes (≥ 1.4×)</td><td>−3.3% (21)</td><td>+1.6% (24)</td></tr>
+        <tr><td class="l">No</td><td>+10.9% (18)</td><td>−7.2% (21)</td></tr>
+        <tr><td class="l" rowspan="2">Double bottom</td><td class="l">Yes (≥ 1.3×)</td><td>+2.7% (75)</td><td>−0.3% (84)</td></tr>
+        <tr><td class="l">No</td><td>+5.2% (32)</td><td>+12.2% (25)</td></tr>
+        <tr><td class="l" rowspan="2">Flag</td><td class="l">Yes (≥ 1.3×)</td><td>−0.3% (46)</td><td>−1.6% (44)</td></tr>
+        <tr><td class="l">No</td><td>+9.7% (124)</td><td>+2.7% (94)</td></tr>
+        <tr><td class="l" rowspan="2">Breakdown (warning)</td><td class="l">Yes (≥ 1.5×)</td><td>−4.5% (112)</td><td>+0.3% (130)</td></tr>
+        <tr><td class="l">No</td><td>−3.2% (281)</td><td>−2.5% (654)</td></tr>
+      </table>
+      <ul>
+        <li><b>Volume confirmation did not improve results</b> in this data. For base breakouts the high-volume group had about zero excess in testing, the low-volume group +1.5%. This reflects the thresholds chosen; other definitions may differ.</li>
+        <li>Patterns show small positive average returns but a <b>win rate under 50% and a negative median</b>: the average comes from a few big winners.</li>
+        <li>Only <b>breakdown</b> gave a fairly consistent warning in the normal-volume group (−3.2% and −2.5%); the high-volume group was unstable.</li>
+        <li>Double bottom, flag and VCP have <b>too few signals</b> (a few dozen) to conclude.</li>
+        <li>Signals a few weeks apart overlap, so real statistical confidence is lower than the nominal figures.</li>
+      </ul>
+      <h2>Alerts</h2>
+      <p>Each scan compares with the previous session and lists stocks whose state or action changed, plus new signals and patterns. Watchlist stocks (★) come first. The app does not push notifications: open it and press "Scan market" at the end of a session or week.</p>
+      <h2>General limits</h2>
+      <p>Only currently listed stocks are included, so delisted ones are missing (survivorship bias, which flatters results). Simulations ignore real liquidity and slippage, cover only about 13 years, and prices from a public API have not been reconciled with an official source. Data may be late or wrong; check with your broker before trading.</p>
+      <div class="warnbox"><b>Important:</b> this is an analysis aid, not investment advice. Trend signals lag real tops and bottoms and can fail in sideways markets. Backtest results do not guarantee the future. You are responsible for your own decisions and capital allocation.</div>
+    </div>
   </section>
 </main>
-<footer>Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư. Dữ liệu: VNDirect.<br><b>© 2026 by CuongHM</b></footer>
+<footer><span data-en="For reference only, not investment advice. Data: VNDirect.">Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư. Dữ liệu: VNDirect.</span><br><b>© 2026 by CuongHM</b></footer>
 
-<script src="data.js?v=20261207"></script>
-<script src="trend.js?v=20261207"></script>
-<script src="patterns.js?v=20261207"></script>
-<script src="app.js?v=20261207"></script>
+<script src="i18n.js?v=20261210"></script>
+<script src="data.js?v=20261210"></script>
+<script src="trend.js?v=20261210"></script>
+<script src="patterns.js?v=20261210"></script>
+<script src="app.js?v=20261210"></script>
 </body>
 </html>
