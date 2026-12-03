@@ -517,7 +517,7 @@
           <div class="nm">${isIndex ? 'Chỉ số thị trường sàn HOSE' : `${esc(info ? info.name : '')} ${info ? '· ' + esc(info.floor) : ''}`}</div></div>
           <div class="seg"><button data-tf="W" class="${S.tf === 'W' ? 'on' : ''}">Tuần</button><button data-tf="D" class="${S.tf === 'D' ? 'on' : ''}">Ngày</button></div></div>
         <div id="chart"></div>
-        <div class="note">Đường xanh dương: MA10 tuần (ngày: MA50). Đường cam: MA40 tuần (ngày: MA200). Mũi tên xanh/đỏ: giá đóng cửa tuần cắt lên/xuống MA40T. Trục giá theo thang logarit. Đường đứt: mức cắt lỗ động.</div>
+        <div class="note">Đường tím: MA10 tuần (ngày: MA50). Đường cam: MA40 tuần (ngày: MA200). Mũi tên xanh/đỏ: giá đóng cửa tuần cắt lên/xuống MA40T. Trục giá theo thang logarit. Đường đứt: mức cắt lỗ động.</div>
       </div>
       <div class="side">${side}${test}${isIndex ? '' : fund}</div></div>`;
     if (isIndex) {
@@ -548,7 +548,7 @@
     const c = themeColors();
     const chart = LightweightCharts.createChart(box, {
       autoSize: true,
-      layout: { background: { type: 'solid', color: c.bg }, textColor: c.muted },
+      layout: { background: { type: 'solid', color: c.bg }, textColor: c.muted, fontSize: 14 },
       grid: { vertLines: { color: c.line }, horzLines: { color: c.line } },
       rightPriceScale: { borderColor: c.line, mode: 1, scaleMargins: { top: 0.06, bottom: 0.24 } }, timeScale: { borderColor: c.line },
       crosshair: { mode: 0 },
