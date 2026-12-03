@@ -13,7 +13,8 @@
     rows: [], index: null, idxRoc: null, scannedAt: null, universe: 'vn30',
     watch: store.get('ck_watch', []), snap: store.get('ck_snap', {}), changes: [],
     sort: { fund: { key: 'mcap', dir: -1 }, tech: { key: 'dd', dir: 1 } }, limit: { fund: 250, tech: 250 },
-    chart: null, tf: 'W', detail: null, listing: null, combo: null, sectors: [], sectorPE: {},
+    chart: null, tf: 'W', detail: null, listing: null, combo: null, quick: null, sectors: [], sectorPE: {},
+    presets: { fund: new Set(), tech: new Set() },
   };
 
   const STATE = {
@@ -147,12 +148,39 @@
     const regime = ix && ix.state
       ? `<div class="v">${badgeState(ix.state)}</div><div class="s">VN-Index ${num(ix.px, 0)} · ${spct(ix.distMa40)} so với MA40T · điểm ${ix.score}</div>`
       : '<div class="v">–</div>';
-    el.innerHTML = `
-      <div class="card"><div class="k">Bối cảnh thị trường</div>${regime}</div>
-      <div class="card"><div class="k">Độ rộng: giá trên MA40 tuần</div><div class="v">${pct(above / n, 0)}</div><div class="s">${above}/${n} mã · ${pct(up / n, 0)} đang trong xu hướng tăng</div></div>
-      <div class="card"><div class="k">Mã có tín hiệu mua</div><div class="v pos">${buy}</div><div class="s">MUA và MUA THĂM DÒ</div></div>
-      <div class="card"><div class="k">Mã GIẢM / chưa mua</div><div class="v neg">${reduce}</div><div class="s">GIẢM và CHƯA MUA</div></div>
-      <div class="card"><div class="k">Cập nhật</div><div class="v" style="font-size:16px">${new Date(S.scannedAt).toLocaleString('vi-VN')}</div><div class="s">Phiên dữ liệu mới nhất ${dstr(Math.max(...S.rows.map((r) => r.lastDate)))}</div></div>`;
+    const card = (key, title, body, go) => `<div class="card" role="button" tabindex="0" data-card="${key}"><div class="k">${title}</div>${body}<div class="go">${go} →</div></div>`;
+    el.innerHTML =
+      card('index', 'Bối cảnh thị trường', regime, 'Xem biểu đồ VN-Index') +
+      card('above', 'Độ rộng: giá trên MA40 tuần', `<div class="v">${pct(above / n, 0)}</div><div class="s">${above}/${n} mã · ${pct(up / n, 0)} đang trong xu hướng tăng</div>`, `Xem ${above} mã`) +
+      card('buy', 'Mã có tín hiệu mua', `<div class="v pos">${buy}</div><div class="s">MUA và MUA THĂM DÒ</div>`, 'Xem danh sách') +
+      card('reduce', 'Mã GIẢM / chưa mua', `<div class="v neg">${reduce}</div><div class="s">GIẢM và CHƯA MUA</div>`, 'Xem danh sách') +
+      card('rescan', 'Cập nhật', `<div class="v" style="font-size:16px">${new Date(S.scannedAt).toLocaleString('vi-VN')}</div><div class="s">Phiên dữ liệu mới nhất ${dstr(Math.max(...S.rows.map((r) => r.lastDate)))}</div>`, 'Quét lại');
+  }
+
+  /* ---------- Bấm thẻ tóm tắt ---------- */
+  const QUICK = {
+    above: { label: 'Giá trên MA40 tuần', test: (r) => r.px > r.ma40 },
+    buy: { label: 'Mã có tín hiệu mua', test: (r) => r.action === 'MUA' || r.action === 'MUA THĂM DÒ' },
+    reduce: { label: 'Mã GIẢM / chưa mua', test: (r) => r.action === 'GIẢM' || r.action === 'CHƯA MUA' },
+  };
+
+  function renderQuick() {
+    const chip = $('#quick-chip');
+    chip.hidden = !S.quick;
+    if (S.quick) chip.innerHTML = `Đang xem: ${QUICK[S.quick].label} <button id="btnQuickClear">Bỏ</button>`;
+  }
+
+  function openCard(key) {
+    if (key === 'index') { showDetail('VNINDEX'); return; }
+    if (key === 'rescan') { if (!$('#btnScan').disabled) scan(false); return; }
+    // Xóa mọi bộ lọc khác (kể cả ngưỡng thanh khoản) để số mã khớp đúng với thẻ
+    setF($('#tf-box'), TF, {});
+    const val = document.querySelector('#tf-box [data-f="val"]');
+    if (val) val.value = '';
+    S.presets.tech.clear();
+    S.combo = null; S.quick = key; S.limit.tech = 250;
+    renderCombo(); renderQuick(); renderTable('tech'); switchTab('tech');
+    $('#tabs').scrollIntoView({ behavior: 'smooth' });
   }
 
   /* ---------- Cấu hình bộ lọc ---------- */
@@ -197,28 +225,80 @@
     { k: 'watch', t: 'Chỉ danh mục theo dõi', type: 'check', test: (r) => S.watch.includes(r.code) },
   ];
 
+  // Phương án lọc dựng sẵn: bật/tắt được nhiều phương án cùng lúc
   const FUND_PRESETS = {
-    quality: { label: 'Chất lượng, ít nợ', v: { roe: 15, de: 1, npg: 10, mcap: 1000 } },
-    value: { label: 'Giá hợp lý', v: { pe: 15, pb: 2.5, roe: 12 } },
-    growth: { label: 'Tăng trưởng', v: { revg: 15, npg: 20, roe: 12 } },
-    dividend: { label: 'Cổ tức', v: { dy: 5, de: 1.5 } },
-    clear: { label: 'Xóa lọc', v: {} },
+    quality: { label: 'Chất lượng, ít nợ', d: 'ROE ≥ 15%, nợ vay/vốn chủ ≤ 1, lợi nhuận tăng ≥ 10%, vốn hóa ≥ 1.000 tỷ', v: { roe: 15, de: 1, npg: 10, mcap: 1000 } },
+    value: { label: 'Giá hợp lý', d: 'P/E ≤ 15, P/B ≤ 2,5, ROE ≥ 12%', v: { pe: 15, pb: 2.5, roe: 12 } },
+    growth: { label: 'Tăng trưởng', d: 'doanh thu tăng ≥ 15%, lợi nhuận tăng ≥ 20%, ROE ≥ 12%', v: { revg: 15, npg: 20, roe: 12 } },
+    dividend: { label: 'Cổ tức', d: 'tỷ suất cổ tức ≥ 5%, nợ vay/vốn chủ ≤ 1,5', v: { dy: 5, de: 1.5 } },
   };
   const TECH_PRESETS = {
-    nearhigh: { label: 'Xu hướng tăng, sát đỉnh', v: { state: 'UP', dd: 10 } },
-    pullback: { label: 'Điều chỉnh trong xu hướng tăng', v: { state: 'UP', rsiMax: 50, dd: 20 } },
-    base: { label: 'Bứt phá nền giá', v: { pattern: 'BASE' } },
-    vcp: { label: 'Nền thu hẹp đang hình thành', v: { pattern: 'VCP_SETUP' } },
-    breakdown: { label: 'Cảnh báo gãy nền', v: { pattern: 'BREAKDOWN' } },
-    clear: { label: 'Xóa lọc', v: {} },
+    nearhigh: { label: 'Xu hướng tăng, sát đỉnh', d: 'xu hướng tăng, cách đỉnh ≤ 10%', v: { state: 'UP', dd: 10 } },
+    pullback: { label: 'Điều chỉnh trong xu hướng tăng', d: 'xu hướng tăng, RSI ≤ 50, cách đỉnh ≤ 20%', v: { state: 'UP', rsiMax: 50, dd: 20 } },
+    base: { label: 'Bứt phá nền giá', d: 'có mẫu bứt phá nền giá', v: { pattern: 'BASE' } },
+    vcp: { label: 'Nền thu hẹp đang hình thành', d: 'nền thu hẹp đang hình thành', v: { pattern: 'VCP_SETUP' } },
+    breakdown: { label: 'Cảnh báo gãy nền', d: 'có mẫu gãy nền', v: { pattern: 'BREAKDOWN' } },
   };
+  const PRESETS = { fund: FUND_PRESETS, tech: TECH_PRESETS };
 
-  function renderFilterBox(box, cfg) {
-    box.innerHTML = cfg.map((f) => {
-      if (f.type === 'select') return `<label class="f">${f.t}<select data-f="${f.k}">${f.opts().map((o) => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></label>`;
-      if (f.type === 'check') return `<label class="f chk"><input type="checkbox" data-f="${f.k}"> ${f.t}</label>`;
-      return `<label class="f">${f.t}<input type="${f.type === 'text' ? 'search' : 'number'}" data-f="${f.k}" step="any" ${f.ph ? `placeholder="${f.ph}"` : ''} ${f.def != null ? `value="${f.def}"` : ''}></label>`;
-    }).join('');
+  // Phải thỏa mọi phương án đã chọn; riêng các phương án mẫu hình chỉ cần khớp một trong số đó
+  function presetMatch(kind, r, vals) {
+    const keys = [...S.presets[kind]];
+    if (!keys.length) return true;
+    const defs = PRESETS[kind], cfg = KIND[kind].cfg;
+    const ok = (key) => Object.entries(defs[key].v).every(([k, v]) => cfg.find((f) => f.k === k).test(r, v, vals));
+    const patKeys = keys.filter((k) => defs[k].v.pattern);
+    return keys.filter((k) => !defs[k].v.pattern).every(ok) && (!patKeys.length || patKeys.some(ok));
+  }
+
+  function syncPresets(kind) {
+    document.querySelectorAll(`button[data-preset][data-kind="${kind}"]`).forEach((b) => {
+      if (b.dataset.preset === 'clear') return;
+      const on = S.presets[kind].has(b.dataset.preset);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+
+  // Ô lọc hiện sẵn trên thanh; các ô còn lại gập trong "Bộ lọc nâng cao"
+  const MAIN = { fund: ['q', 'sector', 'val', 'mcap', 'pe', 'roe'], tech: ['q', 'state', 'action', 'pattern', 'dd', 'val'] };
+  const SHORT = { val: 'GTGD ≥ tỷ', mcap: 'Vốn hóa ≥ tỷ', roe: 'ROE ≥ %', dd: 'Cách đỉnh ≤ %', patVol: 'Mẫu hình có KL xác nhận' };
+  const NOTE = {
+    fund: 'Ngân hàng, chứng khoán, bảo hiểm không có một số chỉ số (nợ vay, biên gộp) nên bị loại khi lọc theo chỉ số đó.',
+    tech: 'Rê chuột vào mẫu hình trong bảng để xem mức bằng chứng từ kiểm chứng.',
+  };
+  const fieldHtml = (f, main) => {
+    const label = main && SHORT[f.k] ? SHORT[f.k] : f.t;
+    if (f.type === 'select') return `<label class="f">${label}<select data-f="${f.k}">${f.opts().map((o) => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></label>`;
+    if (f.type === 'check') return `<label class="f chk"><input type="checkbox" data-f="${f.k}"> ${label}</label>`;
+    return `<label class="f">${label}<input type="${f.type === 'text' ? 'search' : 'number'}" data-f="${f.k}" step="any" ${f.ph ? `placeholder="${f.ph}"` : ''} ${f.def != null ? `value="${f.def}"` : ''}></label>`;
+  };
+  function renderFilterBox(box, cfg, kind) {
+    const main = MAIN[kind].map((k) => cfg.find((f) => f.k === k));
+    const adv = cfg.filter((f) => !MAIN[kind].includes(f.k));
+    box.innerHTML = `<div class="fbar">${main.map((f) => fieldHtml(f, true)).join('')}</div>
+      <div class="fadv" hidden>${adv.map((f) => fieldHtml(f, false)).join('')}<div class="fnote">${NOTE[kind]}</div></div>`;
+  }
+
+  // Cập nhật nút "nâng cao" và nhãn các điều kiện đang áp dụng nhưng bị gập
+  function updateAdv(kind) {
+    const K = KIND[kind], box = $(K.box), presets = $(K.presets);
+    const adv = box.querySelector('.fadv');
+    if (!adv || !presets) return;
+    const vals = readF(box, K.cfg);
+    const active = K.cfg.filter((f) => !MAIN[kind].includes(f.k) && vals[f.k] != null);
+    const open = !adv.hidden;
+    const btn = presets.querySelector('.advbtn');
+    btn.textContent = `Bộ lọc nâng cao${active.length ? ` (${active.length})` : ''} ${open ? '▴' : '▾'}`;
+    btn.setAttribute('aria-expanded', String(open));
+    presets.querySelectorAll('.fchip').forEach((c) => c.remove());
+    if (open) return;
+    for (const f of active) {
+      let text = f.t;
+      if (f.type === 'select') text += ': ' + box.querySelector(`[data-f="${f.k}"]`).selectedOptions[0].textContent;
+      else if (f.type !== 'check') text += ' ' + vals[f.k];
+      btn.insertAdjacentHTML('afterend', `<button class="fchip" data-clearf="${f.k}" data-kind="${kind}" title="Bỏ điều kiện này">${esc(text)} ×</button>`);
+    }
   }
   function readF(box, cfg) {
     const v = {};
@@ -241,7 +321,9 @@
     }
   }
   function renderPresets(el, presets, kind) {
-    el.innerHTML = Object.entries(presets).map(([k, p]) => `<button data-preset="${k}" data-kind="${kind}">${p.label}</button>`).join('');
+    el.innerHTML = `<button class="advbtn" data-adv="${kind}">Bộ lọc nâng cao ▾</button>` +
+      Object.entries(presets).map(([k, p]) => `<button data-preset="${k}" data-kind="${kind}" aria-pressed="false" title="${esc(p.d)}">${p.label}</button>`).join('') +
+      `<button data-preset="clear" data-kind="${kind}">Xóa lọc</button>`;
   }
 
   /* ---------- Cột bảng ---------- */
@@ -282,15 +364,16 @@
 
   /* ---------- Bảng ---------- */
   const KIND = {
-    fund: { cols: COLS_FUND, cfg: FF, box: '#ff-box', count: '#ff-count', wrap: '#ff-table' },
-    tech: { cols: COLS_TECH, cfg: TF, box: '#tf-box', count: '#tf-count', wrap: '#tf-table' },
+    fund: { cols: COLS_FUND, cfg: FF, box: '#ff-box', count: '#ff-count', wrap: '#ff-table', presets: '#ff-presets' },
+    tech: { cols: COLS_TECH, cfg: TF, box: '#tf-box', count: '#tf-count', wrap: '#tf-table', presets: '#tf-presets' },
   };
 
   function filteredRows(kind) {
     const K = KIND[kind];
     const vals = readF($(K.box), K.cfg);
-    let rows = S.rows.filter((r) => K.cfg.every((f) => vals[f.k] == null || f.test(r, vals[f.k], vals)));
+    let rows = S.rows.filter((r) => K.cfg.every((f) => vals[f.k] == null || f.test(r, vals[f.k], vals)) && presetMatch(kind, r, vals));
     if (kind === 'tech' && S.combo) rows = rows.filter((r) => S.combo.has(r.code));
+    if (kind === 'tech' && S.quick) rows = rows.filter(QUICK[S.quick].test);
     const col = K.cols.find((c) => c.k === S.sort[kind].key) || K.cols[0];
     const dir = S.sort[kind].dir;
     rows.sort((a, b) => {
@@ -306,6 +389,8 @@
   function renderTable(kind) {
     const K = KIND[kind];
     const wrap = $(K.wrap);
+    updateAdv(kind);
+    syncPresets(kind);
     if (!S.rows.length) {
       $(K.count).textContent = '';
       wrap.innerHTML = '<div class="empty"><b>Chưa có dữ liệu.</b><br>Chọn phạm vi rồi bấm "Quét thị trường". Lần đầu quét VN30 mất khoảng 10 giây; toàn sàn HOSE vài phút.</div>';
@@ -313,7 +398,11 @@
     }
     const rows = filteredRows(kind);
     const lim = S.limit[kind];
-    $(K.count).textContent = `Hiển thị ${Math.min(rows.length, lim)}/${rows.length} mã khớp bộ lọc (trong ${S.rows.length} mã đã quét). Bấm tiêu đề cột để sắp xếp, bấm dòng để xem chi tiết.`;
+    const picked = [...S.presets[kind]].map((k) => PRESETS[kind][k]);
+    const patText = picked.filter((p) => p.v.pattern).map((p) => p.d).join(' hoặc ');
+    const chosen = [...picked.filter((p) => !p.v.pattern).map((p) => p.d), ...(patText ? [patText] : [])];
+    $(K.count).textContent = `Hiển thị ${Math.min(rows.length, lim)}/${rows.length} mã khớp bộ lọc (trong ${S.rows.length} mã đã quét). ` +
+      (chosen.length ? `Đang chọn: ${chosen.join(' + ')}.` : 'Bấm tiêu đề cột để sắp xếp, bấm dòng để xem chi tiết.');
     const sk = S.sort[kind];
     const head = K.cols.map((c) => `<th class="${c.l ? 'l' : ''}" data-sort="${c.k}" data-kind="${kind}">${c.t}${sk.key === c.k ? (sk.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
     const body = rows.slice(0, lim).map((r) => `<tr data-code="${esc(r.code)}">${K.cols.map((c) => `<td class="${c.c || ''}">${c.h(r)}</td>`).join('')}</tr>`).join('');
@@ -367,12 +456,14 @@
     try { bars = CK.toBars(await CK.fetchCandles(code)); } catch (e) { bars = null; }
     if (!bars) { el.innerHTML = `<div class="panel empty">Không tải được dữ liệu của <b>${esc(code)}</b>.</div>`; return; }
     const res = CK.analyze(bars, { idxRoc: S.idxRoc });
+    const isIndex = code === 'VNINDEX';
+    if (isIndex && res.state) { res.rs = null; res.signals = res.signals.filter((s) => s.type !== 'STOP'); }
     const hist = CK.history(bars);
     if (!S.listing) { try { S.listing = await CK.fetchListing(); } catch (e) { S.listing = []; } }
     const info = S.listing.find((x) => x.code === code);
     const row = S.rows.find((r) => r.code === code);
     let f = row && row.fund;
-    if (!f) { try { f = (await CK.fetchRatios([code]))[code]; } catch (e) { f = {}; } }
+    if (!f && !isIndex) { try { f = (await CK.fetchRatios([code]))[code]; } catch (e) { f = {}; } }
     f = f || {};
     if (S.detail !== code) return;
 
@@ -422,13 +513,20 @@
 
     el.innerHTML = `<div class="detail">
       <div class="panel chartbox">
-        <div class="charthead"><div><h2>${esc(code)} ${star(code)}</h2>
-          <div class="nm">${esc(info ? info.name : '')} ${info ? '· ' + esc(info.floor) : ''}</div></div>
+        <div class="charthead"><div><h2>${esc(code)} ${isIndex ? '' : star(code)}</h2>
+          <div class="nm">${isIndex ? 'Chỉ số thị trường sàn HOSE' : `${esc(info ? info.name : '')} ${info ? '· ' + esc(info.floor) : ''}`}</div></div>
           <div class="seg"><button data-tf="W" class="${S.tf === 'W' ? 'on' : ''}">Tuần</button><button data-tf="D" class="${S.tf === 'D' ? 'on' : ''}">Ngày</button></div></div>
         <div id="chart"></div>
         <div class="note">Đường xanh dương: MA10 tuần (ngày: MA50). Đường cam: MA40 tuần (ngày: MA200). Mũi tên xanh/đỏ: giá đóng cửa tuần cắt lên/xuống MA40T. Trục giá theo thang logarit. Đường đứt: mức cắt lỗ động.</div>
       </div>
-      <div class="side">${side}${test}${fund}</div></div>`;
+      <div class="side">${side}${test}${isIndex ? '' : fund}</div></div>`;
+    if (isIndex) {
+      // Chỉ số không có hành động mua/bán, thanh khoản theo giá hay mức cắt lỗ
+      el.querySelectorAll('.side .box').forEach((b) => { if (b.querySelector('h3').textContent.startsWith('Sức mạnh')) b.remove(); });
+      const act = el.querySelector('.side .box .b + .b'); if (act) act.remove();
+      el.querySelectorAll('.side .kv span').forEach((s) => { if (s.textContent === 'Cắt lỗ động gợi ý') { s.nextElementSibling.remove(); s.remove(); } });
+      res.stop = null;
+    }
     drawChart(bars, res, hist);
   }
 
@@ -497,8 +595,13 @@
 
   function applyPreset(kind, key) {
     const K = KIND[kind];
-    const presets = kind === 'fund' ? FUND_PRESETS : TECH_PRESETS;
-    setF($(K.box), K.cfg, (presets[key] || {}).v || {});
+    if (key === 'clear') {
+      S.presets[kind].clear();
+      setF($(K.box), K.cfg, {});
+      if (kind === 'tech') { S.quick = null; renderQuick(); }
+    } else if (!S.presets[kind].delete(key)) {
+      S.presets[kind].add(key);
+    }
     S.limit[kind] = 250;
     renderTable(kind);
   }
@@ -531,6 +634,17 @@
     if (tr) { showDetail(tr.dataset.code); return; }
     const tab = t.closest('#tabs button');
     if (tab) { switchTab(tab.dataset.tab); return; }
+    const advBtn = t.closest('[data-adv]');
+    if (advBtn) {
+      const kind = advBtn.dataset.adv, adv = $(KIND[kind].box).querySelector('.fadv');
+      adv.hidden = !adv.hidden; updateAdv(kind); return;
+    }
+    const chipF = t.closest('[data-clearf]');
+    if (chipF) {
+      const kind = chipF.dataset.kind, el = $(KIND[kind].box).querySelector(`[data-f="${chipF.dataset.clearf}"]`);
+      if (el.type === 'checkbox') el.checked = false; else el.value = '';
+      S.limit[kind] = 250; renderTable(kind); return;
+    }
     const pre = t.closest('[data-preset]');
     if (pre) { applyPreset(pre.dataset.kind, pre.dataset.preset); return; }
     const tf = t.closest('[data-tf]');
@@ -541,9 +655,17 @@
       if (!S.rows.length) return;
       const rows = filteredRows('fund');
       S.combo = new Set(rows.map((r) => r.code));
+      S.quick = null; renderQuick();
       renderCombo(); renderTable('tech'); switchTab('tech'); return;
     }
-    if (t.id === 'btnComboClear') { S.combo = null; renderCombo(); renderTable('tech'); }
+    if (t.id === 'btnComboClear') { S.combo = null; renderCombo(); renderTable('tech'); return; }
+    if (t.id === 'btnQuickClear') { applyPreset('tech', 'clear'); return; }
+    const card = t.closest('[data-card]');
+    if (card) openCard(card.dataset.card);
+  });
+  document.addEventListener('keydown', (e) => {
+    const card = e.target.closest && e.target.closest('[data-card]');
+    if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openCard(card.dataset.card); }
   });
   $('#btnScan').addEventListener('click', () => scan(false));
   $('#btnForce').addEventListener('click', () => scan(true));
@@ -551,7 +673,7 @@
 
   /* ---------- Khởi động ---------- */
   (async function init() {
-    renderFilterBox($('#ff-box'), FF); renderFilterBox($('#tf-box'), TF);
+    renderFilterBox($('#ff-box'), FF, 'fund'); renderFilterBox($('#tf-box'), TF, 'tech');
     renderPresets($('#ff-presets'), FUND_PRESETS, 'fund'); renderPresets($('#tf-presets'), TECH_PRESETS, 'tech');
     for (const kind of ['fund', 'tech']) {
       $(KIND[kind].box).addEventListener('input', () => { S.limit[kind] = 250; renderTable(kind); });
